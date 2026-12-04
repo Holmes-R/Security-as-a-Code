@@ -34,6 +34,7 @@ def hosted_migrate(conn):
     with conn.transaction():
         conn.execute('SELECT pg_advisory_xact_lock(7823452)')
         conn.execute((Path(__file__).parent/'migrations/002_hosted.sql').read_text())
+        conn.execute((Path(__file__).parent/'migrations/003_posture.sql').read_text())
 
 
 @asynccontextmanager
@@ -321,3 +322,8 @@ def membership_update(org: str,body: dict,user=Depends(subject),conn=Depends(db)
     if body['subject']==user: raise HTTPException(409,'cannot change your own administrator membership')
     conn.execute('INSERT INTO memberships VALUES (%s,%s,%s) ON CONFLICT (org_id,subject) DO UPDATE SET role=EXCLUDED.role',(org,body['subject'],body['role']))
     return {'updated':True}
+
+# Imported last so the router reuses the same identity/resource dependencies.
+from .posture_api import router as posture_router, webhooks as posture_webhooks
+app.include_router(posture_router)
+app.include_router(posture_webhooks)

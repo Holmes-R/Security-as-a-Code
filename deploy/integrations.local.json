@@ -1,0 +1,8 @@
+{
+  "local-demo": {
+    "provider": "local",
+    "repository": "demo/m4",
+    "path": "/repos/demo",
+    "branch": "main"
+  }
+}

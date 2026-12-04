@@ -88,3 +88,5 @@ Both commands explain the same decision for identical inputs. Exit 1 blocks on f
 Milestone 2 adds organization inheritance, multiple controls, trusted exceptions and PostgreSQL history through additive CLI commands. See [MILESTONE2.md](MILESTONE2.md) for contracts, verification status and the two-repository demonstration commands.
 
 Milestone 3 adds a local multi-tenant dashboard/API with Keycloak sign-in, scoped CI uploads and PostgreSQL history. See [MILESTONE3.md](MILESTONE3.md) for setup, local accounts, authorization, API routes, backup/restore and verification gaps. Start with `docker compose up --build -d`; the local application URL is http://localhost:4180.
+
+Milestone 4 adds scheduled Django HSTS drift detection, exact-diff approval, local/GitHub PR providers and merged-revision verification. Run `PYTHONPATH=. python scripts/demo-m4.py` for the disposable local Git demonstration. See [MILESTONE4.md](MILESTONE4.md) for dashboard setup, provider permissions, audit semantics and observed verification limits.

@@ -29,12 +29,27 @@ services:
       OIDC_ISSUER: http://localhost:8080/realms/appsec
       OIDC_JWKS_URL: http://identity:8080/realms/appsec/protocol/openid-connect/certs
       OIDC_CLIENT_ID: appsec-local
+      APPSEC_INTEGRATIONS_FILE: /etc/appsec/integrations.json
+    volumes: [./deploy/integrations.local.json:/etc/appsec/integrations.json:ro, local_repositories:/repos]
     depends_on:
       db: {condition: service_healthy}
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
       interval: 5s
       retries: 30
+  posture-worker:
+    profiles: [posture]
+    build:
+      context: .
+      dockerfile: deploy/api.Dockerfile
+    command: [python, -m, appsec.posture_worker]
+    environment:
+      APPSEC_DATABASE_URL: postgresql://appsec:local-database-only@db/appsec
+      APPSEC_INTEGRATIONS_FILE: /etc/appsec/integrations.json
+    volumes: [./deploy/integrations.local.json:/etc/appsec/integrations.json:ro, local_repositories:/repos]
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
   web:
     build:
       context: .
@@ -50,3 +65,4 @@ services:
 volumes:
   database:
   identity-data:
+  local_repositories:
