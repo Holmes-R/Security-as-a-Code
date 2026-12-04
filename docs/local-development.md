@@ -34,3 +34,16 @@ The demo creates a fresh Compose project, seeds a local Git repository and gener
 Compose supplies local settings. For other deployments see [example.env](../deploy/example.env) and [the registry format](../deploy/integrations.local.json). The API and worker need the same database and registry. The sample identity realm and Git integration are for disposable local use.
 
 For an older persisted Keycloak realm, add the built-in `basic` scope as a default client scope on `appsec-local` and sign in again. Startup realm import applies to newly created realms.
+
+## Milestone 6 administration and quality checks
+
+After upgrading existing local volumes, API startup applies migration 005. New production deployments must migrate separately. Sign in as local admin, open Administration and assign a role or invite an existing Keycloak subject. The invitee signs in to accept. No email is sent. Select a repository first to manage its service identities; use Audit log to filter actions, and Background jobs to inspect/cancel/retry work.
+
+```bash
+export PATH="$PWD/.venv/bin:$PWD/.tools:$PATH"
+bash scripts/quality.sh
+(cd web && npx playwright test --config playwright.operations.config.ts)
+bash scripts/local.sh demo
+```
+
+The synthetic operations browser tests use a separate Vite listener on 5178. The full demo now includes backup/restore/readback using a uniquely named disposable restore database. See [milestone-6.md](milestone-6.md) for observed outcomes and environment restrictions.

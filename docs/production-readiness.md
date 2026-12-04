@@ -1,5 +1,11 @@
 # Milestone 6 production readiness report
 
+## Latest expanded implementation
+
+The [Milestone 6 completion report](milestone-6.md) supersedes the earlier verification counts below: **49 Python tests passed, nine DB tests skipped; ten Rego tests passed; Ruff, compilation and TypeScript/Vite build passed.** Invitations, application restrictions, administration/audit/job screens, migration 005, OTLP integration and Grafana configuration are now implemented. Docker permission denial and listener EPERM prevent local migration/restore and browser certification. Production release remains conditional. See the completion report for exact commands, limits and the full changed-file inventory.
+
+The remainder records the initial reliability foundation and its earlier verification; statements about missing OTLP integration and unresolved Ruff diagnostics are superseded by this follow-up.
+
 **Status: implementation delivered; production release remains conditional on disposable-database, deployment and load verification.** This report does not upgrade Milestone 5's historical local verification into a claim that the new production modules have been integration-certified.
 
 ## Baseline inspected and preserved

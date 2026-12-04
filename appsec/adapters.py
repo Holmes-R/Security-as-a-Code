@@ -1,5 +1,6 @@
 """Static observations only; no policy thresholds here."""
 import ast
+
 from .core import digest
 from .scanner import git
 
@@ -31,9 +32,9 @@ def django_source(source, settings_path, t):
         # Reject all constructs capable of changing namespace indirectly.
         for stmt in tree.body:
             if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str): continue
-            if not isinstance(stmt, (ast.Assign, ast.AnnAssign)): raise ValueError()
+            if not isinstance(stmt, (ast.Assign, ast.AnnAssign)): raise TypeError()
             targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
-            if any(not isinstance(n, ast.Name) for n in targets): raise ValueError()
+            if any(not isinstance(n, ast.Name) for n in targets): raise TypeError()
             # Even unrelated calls may mutate globals; accept literal-only modules.
             ast.literal_eval(stmt.value)
             if any(n.id == 'SECURE_HSTS_SECONDS' for n in targets):
@@ -46,7 +47,7 @@ def django_source(source, settings_path, t):
 
 def django_git(repo, settings_path, t):
     try: source = git(repo,'show',t['commit']+':'+settings_path).decode()
-    except Exception: source = ''
+    except Exception: source = ''  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
     return django_source(source,settings_path,t)
 
 
@@ -54,9 +55,9 @@ def semgrep_git(repo, config, t, executable='semgrep'):
     """Trusted executable/config, candidate regular blobs only, offline rules."""
     import json
     import os
-    from pathlib import Path, PurePosixPath
     import subprocess
     import tempfile
+    from pathlib import Path, PurePosixPath
     rules = Path(config).read_bytes()
     sha = git(repo,'rev-parse','--verify','--end-of-options',t['commit']+'^{commit}').decode().strip()
     if sha != t['commit']: raise ValueError('revision mismatch')
@@ -64,7 +65,7 @@ def semgrep_git(repo, config, t, executable='semgrep'):
         root=Path(tmp); tree=root/'tree';tree.mkdir()
         for record in git(repo,'ls-tree','-rz','--full-tree',sha).split(b'\0'):
             if not record: continue
-            meta,name=record.split(b'\t',1); mode,kind,oid=meta.split()
+            meta,name=record.split(b'\t',1); mode,_kind,oid=meta.split()
             if mode not in (b'100644',b'100755'): continue
             path=PurePosixPath(os.fsdecode(name))
             if path.is_absolute() or '..' in path.parts: raise ValueError('unsafe path')
@@ -73,8 +74,8 @@ def semgrep_git(repo, config, t, executable='semgrep'):
         trusted=root/'rules.yaml';trusted.write_bytes(rules)
         try:
             env={k:v for k,v in os.environ.items() if not k.startswith('SEMGREP_')}
-            version=subprocess.run([executable,'--version'],capture_output=True,timeout=15,env=env).stdout.decode().strip()
-            result=subprocess.run([executable,'scan','--json','--config',str(trusted),'--metrics=off','--disable-version-check','--no-git-ignore',str(tree)],cwd=root,capture_output=True,timeout=180,env=env)
+            version=subprocess.run([executable,'--version'],check=False,capture_output=True,timeout=15,env=env).stdout.decode().strip()
+            result=subprocess.run([executable,'scan','--json','--config',str(trusted),'--metrics=off','--disable-version-check','--no-git-ignore',str(tree)],cwd=root,check=False,capture_output=True,timeout=180,env=env)
             return semgrep_report(json.loads(result.stdout),t,version,digest(rules),result.returncode)
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return envelope('semgrep.v2',t,'unavailable',digest(rules),'incomplete',{'severities':[]})

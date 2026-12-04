@@ -1,6 +1,6 @@
 """Explicit local-only bootstrap. Production grants must use real IdP subject IDs."""
 import os
-import uuid
+
 from appsec.history import connect
 from appsec.hosted import hosted_migrate
 

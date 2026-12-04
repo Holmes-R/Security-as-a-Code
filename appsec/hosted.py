@@ -1,29 +1,27 @@
 """Hosted boundary: authenticated tenants, scoped CI ingestion, append-only history."""
 import hashlib
-import json
 import logging
-import os
-from pathlib import Path
 import re
 import secrets
+import time
 import uuid
 from contextlib import asynccontextmanager
 
 import jwt
-from psycopg import OperationalError, errors
-from fastapi import FastAPI, Query, Depends, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from psycopg import OperationalError, errors
 from psycopg.types.json import Jsonb
 
-from .core import InputError, canonical, fields, target
-from .history import ingest
-from .database import connection as connect, close_pools, PoolTimeout
-from .config import Settings, current_settings, activate
 from . import iam
 from .audit import record as audit_event
-from .telemetry import correlation_id, emit, metric, ErrorTracker, trace_id, span
-import time
+from .config import Settings, activate, current_settings
+from .core import InputError, canonical, fields, target
+from .database import PoolTimeout, close_pools
+from .database import connection as connect
+from .history import ingest
 from .milestone2 import check_policy, exceptions, make_run, replay
+from .telemetry import ErrorTracker, correlation_id, emit, metric, span, trace_id
 
 log = logging.getLogger('appsec.api')
 log.setLevel(logging.INFO)
@@ -50,7 +48,7 @@ async def lifespan(app):
             if cfg.auto_migrate:hosted_migrate(conn)
             else:verify(conn)
         with connect(cfg.database_url) as conn:audit_event(conn,None,'service:api','configuration.loaded',hashlib.sha256(repr(cfg).encode()).hexdigest())
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
         ErrorTracker().capture(exc,'startup')
         close_pools()
         raise RuntimeError('startup validation or database initialization failed; check deployment configuration') from None
@@ -81,7 +79,7 @@ async def safe_logging(request, call_next):
             try:response=await call_next(request)
             except (OperationalError,PoolTimeout):response=JSONResponse({'detail':'database unavailable, retry shortly'},status_code=503)
             except errors.UniqueViolation:response=JSONResponse({'detail':'record already exists'},status_code=409)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
                 ErrorTracker(cfg.error_endpoint).capture(exc,'api')
                 response=JSONResponse({'detail':'internal operation failed','request_id':request_id},status_code=500)
         route_name=getattr(request.scope.get('route'),'path','unmatched')
@@ -118,7 +116,7 @@ def subject(request: Request):
         # Keycloak authorized party must be this application's OIDC client.
         if claims.get('azp') != current_settings().oidc_client_id: raise ValueError()
         return claims['sub']
-    except Exception: raise HTTPException(401,'invalid identity') from None
+    except Exception: raise HTTPException(401,'invalid identity') from None  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
 
 
 def access(conn, user, org, permission='read'):
@@ -131,7 +129,11 @@ def access(conn, user, org, permission='read'):
 def repository(conn, user, repo, permission='read'):
     row = conn.execute('SELECT a.org_id,r.identity FROM repositories r JOIN applications a ON a.id=r.app_id WHERE r.id=%s',(repo,)).fetchone()
     if not row: raise HTTPException(404,'repository unavailable')
-    access(conn,user,row[0],permission)
+    role = access(conn,user,row[0],permission)
+    if role not in ('admin', 'organization_admin', 'platform_admin'):
+        restriction = conn.execute('SELECT permissions FROM application_restrictions ar JOIN repositories r ON r.app_id=ar.app_id WHERE r.id=%s AND ar.subject=%s', (repo,user)).fetchone()
+        if restriction is not None and permission not in restriction[0]:
+            raise HTTPException(403, 'application permission required')
     return row
 
 
@@ -160,7 +162,7 @@ def me(user=Depends(subject),conn=Depends(db)):
 @app.get('/api/v1/orgs/{org}/applications')
 def applications(org: str,user=Depends(subject),conn=Depends(db),offset: int=Query(0,ge=0,le=10000),limit: int=Query(200,ge=1,le=200)):
     org=identifier(org);access(conn,user,org)
-    rows=conn.execute('SELECT a.id,a.name,r.id,r.identity,(SELECT count(*) FROM hosted_runs h WHERE h.repo_id=r.id) FROM applications a LEFT JOIN repositories r ON r.app_id=a.id WHERE a.org_id=%s ORDER BY a.name,a.id LIMIT %s OFFSET %s',(org,limit,offset)).fetchall()
+    rows=conn.execute('SELECT a.id,a.name,r.id,r.identity,(SELECT count(*) FROM hosted_runs h WHERE h.repo_id=r.id) FROM applications a LEFT JOIN repositories r ON r.app_id=a.id WHERE a.org_id=%s AND (%s OR NOT EXISTS(SELECT 1 FROM application_restrictions ar WHERE ar.app_id=a.id AND ar.subject=%s AND NOT (\'read\'=ANY(ar.permissions)))) ORDER BY a.name,a.id LIMIT %s OFFSET %s',(org,iam.allowed(access(conn,user,org),'members'),user,limit,offset)).fetchall()
     return [{'id':str(r[0]),'name':r[1],'repository_id':str(r[2]) if r[2] else None,'repository':r[3],'run_count':r[4]} for r in rows]
 
 
@@ -255,7 +257,7 @@ def runs(repo: str, user=Depends(subject), conn=Depends(db),
         FROM hosted_run_summaries WHERE repo_id=%s AND (%s::text IS NULL OR gate=%s)
         ORDER BY evaluated_at DESC,external_id LIMIT %s OFFSET %s
     """,(repo,gate,gate,limit,offset)).fetchall()
-    return [dict(run_id=r[0], commit=r[1], gate=r[2], evaluated_at=r[3]) for r in rows]
+    return [{"run_id":r[0], "commit":r[1], "gate":r[2], "evaluated_at":r[3]} for r in rows]
 
 
 @app.get('/api/v1/repositories/{repo}/runs/{run_id}')
@@ -276,9 +278,9 @@ def policies(org: str,user=Depends(subject),conn=Depends(db),offset: int=Query(0
 @app.post('/api/v1/orgs/{org}/policies',status_code=201)
 def policy_update(org: str,body: dict,user=Depends(subject),conn=Depends(db)):
     org=identifier(org);access(conn,user,org,'manage');check_policy(body)
-    previous=conn.execute("SELECT id FROM hosted_policies WHERE org_id=%s AND body->>'application'=%s LIMIT 1",(org,body['application'])).fetchone()
+    previous=conn.execute("SELECT id FROM hosted_policies WHERE org_id=%s AND body->>'application'=%s ORDER BY created_at DESC,id LIMIT 1",(org,body['application'])).fetchone()
     pid=str(uuid.uuid4());conn.execute('INSERT INTO hosted_policies(id,org_id,created_by,body) VALUES (%s,%s,%s,%s)',(pid,org,user,Jsonb(body)))
-    audit_event(conn,org,user,'policy.modified' if previous else 'policy.created',pid,version=body['version'])
+    audit_event(conn,org,user,'policy.modified' if previous else 'policy.created',pid,version=body['version'],previous_ref=str(previous[0]) if previous else None,new_ref=pid)
     return {'id':pid}
 
 
@@ -311,7 +313,7 @@ def review_exception(repo: str,review: str,body: dict,user=Depends(subject),conn
     if row[2]!='pending': raise HTTPException(409,'already reviewed')
     snapshot=dict(row[1],approver=user)
     conn.execute('UPDATE exception_reviews SET status=%s,reviewed_by=%s,reviewed_at=now(),body=%s WHERE id=%s',('approved' if body['approve'] else 'rejected',user,Jsonb(snapshot),review))
-    audit_event(conn,org,user,'exception.approved' if body['approve'] else 'exception.rejected',review)
+    audit_event(conn,org,user,'exception.approved' if body['approve'] else 'exception.rejected',review,previous_ref='pending',new_ref='approved' if body['approve'] else 'rejected')
     return {'reviewed':True}
 
 
@@ -336,6 +338,8 @@ def policy_detail(org: str,policy_id: str,user=Depends(subject),conn=Depends(db)
 
 
 from fastapi.exceptions import RequestValidationError
+
+
 @app.exception_handler(RequestValidationError)
 async def bad_request(request, exc):
     return JSONResponse({'detail':'invalid request schema'},status_code=422)
@@ -380,14 +384,22 @@ def membership_update(org: str,body: dict,user=Depends(subject),conn=Depends(db)
     fields(body,['subject','role'],'membership')
     if type(body['subject']) is not str or not re.fullmatch(r'[A-Za-z0-9_.:@|-]{1,200}',body['subject']) or body['role'] not in iam.ORG_ROLES: raise HTTPException(422,'invalid membership')
     if body['subject']==user: raise HTTPException(409,'cannot change your own administrator membership')
+    previous = conn.execute('SELECT role FROM memberships WHERE org_id=%s AND subject=%s FOR UPDATE', (org,body['subject'])).fetchone()
     conn.execute('INSERT INTO memberships VALUES (%s,%s,%s) ON CONFLICT (org_id,subject) DO UPDATE SET role=EXCLUDED.role',(org,body['subject'],body['role']))
-    audit_event(conn,org,user,'membership.changed',body['subject'],role=body['role'])
+    audit_event(conn,org,user,'membership.changed',body['subject'],role=body['role'],previous_ref=previous[0] if previous else None,new_ref=body['role'])
     return {'updated':True}
 
 # Imported last so the router reuses the same identity/resource dependencies.
-from .posture_api import router as posture_router, webhooks as posture_webhooks
+from .posture_api import router as posture_router
+from .posture_api import webhooks as posture_webhooks
+
 app.include_router(posture_router)
 app.include_router(posture_webhooks)
 
 from .operations_api import router as operations_router
+
 app.include_router(operations_router)
+
+from .administration_api import router as administration_router
+
+app.include_router(administration_router)

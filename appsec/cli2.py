@@ -3,9 +3,10 @@ import argparse
 import json
 import os
 from pathlib import Path
-from .core import InputError, target
-from .milestone2 import load, resolve, make_run, replay
+
 from .catalog import CATALOG
+from .core import InputError, target
+from .milestone2 import load, make_run, replay, resolve
 
 
 def main(argv):
@@ -39,14 +40,14 @@ def main(argv):
             Path(a.out).write_text(json.dumps(result,sort_keys=True,indent=2)+'\n'); code = int(result['decision']['gate']=='block')
         elif a.command == 'replay': result = replay(load(a.run)); code = int(result['gate']=='block')
         elif a.command in ['collect-django','collect-semgrep','import-semgrep']:
-            from .adapters import django_git, semgrep_report, semgrep_git
+            from .adapters import django_git, semgrep_git, semgrep_report
             t = target(a.repository_id,a.commit)
             if a.command == 'collect-semgrep':
                 result = semgrep_git(a.repo,a.config,t)
             else: result = django_git(a.repo,a.settings_path,t) if a.command == 'collect-django' else semgrep_report(load(a.report),t,a.scanner_version,a.ruleset_version,a.exit_code)
             Path(a.out).write_text(json.dumps(result)+'\n')
         else:
-            from .history import connect, migrate, ingest
+            from .history import connect, ingest, migrate
             with connect(os.environ['APPSEC_DATABASE_URL']) as conn:
                 if a.command == 'migrate': migrate(conn); result = {'migrated':True}
                 elif a.command == 'ingest': ingest(conn,load(a.run)); result = {'ingested':True}
@@ -55,5 +56,5 @@ def main(argv):
                     if not row: raise InputError('history.run_id: unavailable')
                     result = replay(row[0]); code = int(result['gate']=='block')
         print(json.dumps(result,sort_keys=True)); return code
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
         print(json.dumps({'error':str(exc) if isinstance(exc,InputError) else 'operation failed; details suppressed'})); return 2

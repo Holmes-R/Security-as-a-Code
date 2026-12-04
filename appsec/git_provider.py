@@ -1,18 +1,18 @@
 """Narrow repository integration. Local provider and GitHub share the same contract."""
 import base64
-from contextlib import contextmanager
 import fcntl
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import tempfile
-import urllib.request
 import urllib.error
+import urllib.request
+from contextlib import contextmanager
+from pathlib import Path
 
+from .config import current_settings, secret
 from .core import InputError, digest
-from .config import secret,current_settings
 from .telemetry import outbound_headers
 
 
@@ -30,7 +30,7 @@ class LocalGit:
         self.meta.mkdir(exist_ok=True)
 
     def git(self,*args,data=None,env=None):
-        p=subprocess.run(['git','-c','core.hooksPath=/dev/null','-C',str(self.path),*args],input=data,capture_output=True,timeout=30,env=env)
+        p=subprocess.run(['git','-c','core.hooksPath=/dev/null','-C',str(self.path),*args],input=data,check=False,capture_output=True,timeout=30,env=env)
         if p.returncode:raise InputError('local provider operation failed; output suppressed')
         return p.stdout
 

@@ -83,6 +83,7 @@ class Settings:
     delivery_retention_days: int = 30
     error_endpoint: str = ""
     trace_endpoint: str = ""
+    otlp_endpoint: str = ""
 
     @classmethod
     def from_env(cls, env=None):
@@ -102,6 +103,7 @@ class Settings:
             "integrations_file": "APPSEC_INTEGRATIONS_FILE",
             "error_endpoint": "APPSEC_ERROR_ENDPOINT",
             "trace_endpoint": "APPSEC_TRACE_ENDPOINT",
+            "otlp_endpoint": "APPSEC_OTLP_ENDPOINT",
             "worker_id_file": "APPSEC_WORKER_ID_FILE",
         }.items():
             if key in env:
@@ -165,7 +167,7 @@ class Settings:
                 "verify-full"
             ]:
                 raise ConfigurationError("database TLS sslmode=verify-full required")
-            for endpoint in (self.error_endpoint, self.trace_endpoint):
+            for endpoint in (self.error_endpoint, self.trace_endpoint, self.otlp_endpoint):
                 if endpoint and (
                     urlparse(endpoint).scheme != "https" or urlparse(endpoint).username
                 ):

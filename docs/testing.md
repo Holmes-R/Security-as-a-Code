@@ -36,3 +36,9 @@ The hosted fixture uses synthetic scanner summaries. For an offline Git-only dem
 ## Milestone 6 follow-up
 
 The new operational tests and production release checks are described in [production-readiness.md](production-readiness.md). That report records the current environment's results separately from the successful Milestone 5 run above. Use `scripts/release-check.sh` on a disposable Docker-enabled CI host for the full database/browser/image checks, and `scripts/benchmark.py` for generated performance data.
+
+## Milestone 6 expanded qualification
+
+Latest follow-up: 58 Python tests discovered, 49 passed, nine PostgreSQL tests skipped. Ten Rego tests passed. Repository Ruff checks now pass with documented immutable-evaluator exclusions; Python compilation, dependency consistency, shell syntax and TypeScript/Vite build passed. `scripts/quality.sh` repeats these checks. `tests/test_administration.py` adds typed/API schema, invitation boundary, permission/retry and optional database checks.
+
+Two synthetic browser contract tests are in `web/tests/operations.spec.ts`; run with `web/playwright.operations.config.ts`. They are excluded from the real Keycloak suite because they mock API responses. Execution here was blocked by listener EPERM; real stack tests and migration/restore/load checks were blocked by Docker permission denial. Neither is counted as passed. The release script runs both browser suites separately. Full results and commands are in [milestone-6.md](milestone-6.md).

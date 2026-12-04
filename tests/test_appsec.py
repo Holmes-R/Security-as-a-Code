@@ -1,14 +1,13 @@
 import contextlib
-import copy
 import io
 import json
-import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
 from appsec import core, scanner
 from appsec.cli import main
 
@@ -100,7 +99,7 @@ class CoreTests(unittest.TestCase):
         repo, sha = self.make_repo()
         actual_run = subprocess.run
         for exit_code in (1, 42, 0):
-            def fake_run(argv, **kw):
+            def fake_run(argv, exit_code=exit_code, **kw):
                 if argv[0] != 'fake-gitleaks': return actual_run(argv, **kw)
                 if argv[1] == 'version': return subprocess.CompletedProcess(argv, 0, b'8.24.2', b'')
                 # No report, including on a nominal success, is not a clean scan.

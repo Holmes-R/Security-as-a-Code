@@ -1,8 +1,9 @@
 """Create a sanitized blocked run for the local web demonstration."""
 import json
 from pathlib import Path
+
 from appsec.core import target
-from appsec.milestone2 import load, resolve, make_run
+from appsec.milestone2 import load, make_run, resolve
 
 root=Path('examples/m2')
 e=load(root/'evidence-a.json')

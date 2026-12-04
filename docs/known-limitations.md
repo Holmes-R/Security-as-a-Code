@@ -7,4 +7,4 @@
 - The demo uses existing Semgrep report fixtures. Live Semgrep execution and deployed HSTS response behavior remain unverified. The Django control inspects a supported static setting.
 - The local realm, sample accounts, HTTP endpoints and seeded integrations are development settings. Configure production OIDC, HTTPS, storage, Git provider permissions and credential management separately.
 - Schedule rows now retain bounded recent observations/timelines while immutable history retains full records. Validate database and plan/finding growth plus concurrent worker load before increasing polling. The new run-history endpoint uses keyset cursors; compatibility offset endpoints can still shift during concurrent inserts.
-- Ruff diagnostics remain open. Changes to files included in the v2 evaluator digest require a compatibility plan for archived runs.
+- Ruff now passes with documented compatibility exclusions for archived evaluator source; those files were not changed. Full-project Python static typing remains outstanding. See milestone-6.md for current integration and release limitations.

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "python": "3.14.10",
+  "platform": "Linux-7.3.6-3-cachyos-x86_64-with-glibc2.44",
+  "cpu_count": 12,
+  "evaluation": {
+    "samples": 500,
+    "median_ms": 0.17782700024326914,
+    "p95_ms": 0.18840400025510462,
+    "max_ms": 0.5440279992399155
+  },
+  "compute_task_throughput": {
+    "tasks": 500,
+    "workers": 4,
+    "seconds": 0.5316016710003169,
+    "tasks_per_second": 940.5538531493855,
+    "scope": "collector and evaluator only; excludes durable queue, subprocess, network and PostgreSQL"
+  },
+  "asgi_liveness_api": {
+    "samples": 500,
+    "median_ms": 0.7235875000333181,
+    "p95_ms": 1.1131299997941824,
+    "max_ms": 16.553344999920228
+  },
+  "database": {
+    "status": "not measured: no disposable database supplied"
+  },
+  "background_dispatcher": {
+    "status": "not measured: requires disposable PostgreSQL and killable worker processes"
+  }
+}

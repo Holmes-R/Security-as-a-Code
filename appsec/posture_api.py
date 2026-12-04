@@ -1,19 +1,21 @@
 """Tenant-authorized scheduling and exact-plan review, mounted by hosted.py."""
-from datetime import datetime, timezone
 import re
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
-from .hosted import db,subject,repository,identifier,access
-from .core import InputError, fields
-from .git_provider import configured
+
 from . import posture
+from .config import current_settings, secret
+from .core import fields
+from .git_provider import configured
+from .hosted import db, identifier, repository, subject
 from .posture_store import save
-from .config import secret,current_settings
 
 router=APIRouter(prefix='/api/v1/repositories/{repo}/posture')
 
 
-def now():return datetime.now(timezone.utc).isoformat()
+def now():return datetime.now(UTC).isoformat()
 
 
 def resource(conn,user,repo,environment,permission='read',lock=False):
@@ -78,7 +80,7 @@ def propose(repo: str,environment: str,body: dict,user=Depends(subject),conn=Dep
 
 @router.post('/{environment}/plans/{pid}/approve')
 def approval(repo: str,environment: str,pid: str,body: dict,user=Depends(subject),conn=Depends(db)):
-    rid,state,integration=resource(conn,user,repo,environment,'approve',True)
+    rid,state,_integration=resource(conn,user,repo,environment,'approve',True)
     fields(body,['digest','approved'],'approval')
     if type(body['approved']) is not bool or pid not in state['plans']:raise HTTPException(422,'invalid approval')
     posture.approve(state,pid,user,body['approved'],now(),body['digest'])
@@ -105,12 +107,12 @@ def verify(repo: str,environment: str,pid: str,body: dict,user=Depends(subject),
 
 # Public notification route is mounted separately; it authenticates the raw body with a
 # repository-specific HMAC secret, then asks the provider for the actual merged SHA.
-from fastapi import Request
 import hashlib
 import hmac
 import json
-import os
 from pathlib import Path
+
+from fastapi import Request
 
 webhooks=APIRouter()
 

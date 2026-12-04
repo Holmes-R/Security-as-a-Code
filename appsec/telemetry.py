@@ -121,6 +121,7 @@ def _send(endpoint, payload):
 @contextmanager
 def span(component, endpoint=""):
     start = time.perf_counter()
+    start_ns = time.time_ns()
     try:
         yield
     finally:
@@ -128,13 +129,22 @@ def span(component, endpoint=""):
         metric("appsec_operation_seconds_sum", duration, component=component)
         metric("appsec_operation_seconds_count", component=component)
         if endpoint:
-            _send(
-                endpoint,
-                {
-                    "event": "span",
-                    "correlation_id": correlation_id.get(),
-                    "trace_id": trace_id.get(),
-                    "component": component,
-                    "duration_seconds": duration,
-                },
-            )
+            _send(endpoint, {'event': 'span', 'component': component, 'duration_seconds': duration,
+                             'correlation_id': correlation_id.get(), 'trace_id': trace_id.get()})
+        from .config import current_settings
+        otlp = current_settings().otlp_endpoint
+        if otlp:
+            _send(otlp, otlp_span(component, start_ns, time.time_ns()))
+
+
+
+def otlp_span(component, start_ns, end_ns, identity=None):
+    """OTLP/HTTP JSON ExportTraceServiceRequest; only controlled operation names."""
+    return {'resourceSpans': [{
+        'resource': {'attributes': [{'key': 'service.name', 'value': {'stringValue': 'appsec'}}]},
+        'scopeSpans': [{'scope': {'name': 'appsec.operations', 'version': '1'}, 'spans': [{
+            'traceId': identity or trace_id.get() or uuid.uuid4().hex,
+            'spanId': uuid.uuid4().hex[:16], 'name': component, 'kind': 1,
+            'startTimeUnixNano': str(start_ns), 'endTimeUnixNano': str(end_ns),
+        }]}],
+    }]}

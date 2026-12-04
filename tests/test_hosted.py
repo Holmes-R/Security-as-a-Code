@@ -3,15 +3,15 @@ import copy
 import importlib.util
 import os
 import unittest
-from pathlib import Path
 
 AVAILABLE=all(importlib.util.find_spec(x) for x in ['fastapi','httpx','jwt','psycopg'])
 if AVAILABLE:
-    from fastapi.testclient import TestClient
     from fastapi import HTTPException
-    from appsec.hosted import app, subject, db, validate_run, access, hosted_migrate
-    from appsec.core import InputError
+    from fastapi.testclient import TestClient
     from test_milestone2 import run
+
+    from appsec.core import InputError
+    from appsec.hosted import access, app, db, hosted_migrate, subject, validate_run
 
 
 @unittest.skipUnless(AVAILABLE,'install appsec[web,test-web]')
@@ -23,13 +23,15 @@ class HostedContracts(unittest.TestCase):
             with self.assertRaises((InputError,KeyError)):validate_run(bad)
 
     def test_identity_token_verification(self):
-        from unittest.mock import patch
+        import time
         from types import SimpleNamespace
+        from unittest.mock import patch
+
         import jwt
         from cryptography.hazmat.primitives.asymmetric import rsa
         from starlette.requests import Request
-        import time
-        import appsec.hosted as hosted
+
+        from appsec import hosted
         key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
         claims={'iss':'https://identity.example/realm','sub':'person','iat':int(time.time()),'exp':int(time.time())+60,'azp':'appsec'}
         class Keys:
@@ -85,8 +87,8 @@ class HostedPostgres(unittest.TestCase):
         repo=registered.json()['repository_id']
         cred=self.client.post(f'/api/v1/repositories/{repo}/credentials').json()
         original=run(); original['exceptions']={'version':1,'exceptions':[]}
-        from appsec.milestone2 import make_run
         from appsec.core import target
+        from appsec.milestone2 import make_run
         identity=self.conn.execute('SELECT identity FROM repositories WHERE id=%s',(repo,)).fetchone()[0]
         t=target(identity,'a'*40)
         obs=copy.deepcopy(original['evidence'])

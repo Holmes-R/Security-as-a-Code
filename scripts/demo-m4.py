@@ -1,8 +1,9 @@
 """Entire remediation lifecycle against a newly created disposable real Git repository."""
 import json
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
+
 from appsec import posture as p
 from appsec.git_provider import LocalGit
 

@@ -1,8 +1,9 @@
 """Generate reproducible synthetic observations; no real scanner claim."""
 import json
 from pathlib import Path
-from appsec.core import target, read_evidence
+
 from appsec.adapters import django_source, semgrep_report
+from appsec.core import read_evidence, target
 
 root=Path('examples/m2');root.mkdir(parents=True,exist_ok=True)
 def write(name,value): (root/name).write_text(json.dumps(value,indent=2)+'\n')

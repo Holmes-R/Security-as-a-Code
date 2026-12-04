@@ -1,15 +1,16 @@
 """Materialize Git blobs, never execute checkout hooks, filters or PR code."""
 import os
-from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tempfile
+from pathlib import Path, PurePosixPath
+
 from .core import ROOT, SCANNER_VERSION, SCOPE, InputError, ToolError, digest, evidence
 
 
 def git(repo, *args):
     try:
-        p = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, timeout=60)
+        p = subprocess.run(["git", "-C", str(repo), *args], check=False,capture_output=True, timeout=60)
         if p.returncode:
             raise ToolError("Git operation failed; output suppressed")
         return p.stdout
@@ -35,7 +36,7 @@ def scan(repo, revision, repository, gitleaks="gitleaks"):
             if not record:
                 continue
             metadata, name = record.split(b"\t", 1)
-            mode, kind, oid = metadata.split()
+            mode, _kind, oid = metadata.split()
             if mode not in (b"100644", b"100755"):
                 continue  # Defined scope excludes symlinks and submodule gitlinks.
             path = PurePosixPath(os.fsdecode(name))
@@ -49,7 +50,7 @@ def scan(repo, revision, repository, gitleaks="gitleaks"):
         # Environment cannot substitute scanner config; never emit subprocess output.
         env = {k: v for k, v in os.environ.items() if not k.startswith("GITLEAKS_")}
         try:
-            v = subprocess.run([gitleaks, "version"], capture_output=True, timeout=10, env=env)
+            v = subprocess.run([gitleaks, "version"], check=False,capture_output=True, timeout=10, env=env)
             if v.returncode or v.stdout.decode().strip().removeprefix("v") != SCANNER_VERSION:
                 return e
             # Gitleaks may omit an empty JSON report when stdout is a pipe.
@@ -59,7 +60,7 @@ def scan(repo, revision, repository, gitleaks="gitleaks"):
                 p = subprocess.run([gitleaks, "dir", str(tree), "--config", str(ROOT / "gitleaks.toml"),
                                 "--exit-code", "42", "--redact=100", "--no-banner", "--ignore-gitleaks-allow",
                                 "--gitleaks-ignore-path", str(ignore), "--report-format", "json",
-                                "--report-path", "/proc/self/fd/"+str(native_report.fileno())], cwd=root, env=env, stdout=native_report, stderr=subprocess.PIPE, pass_fds=(native_report.fileno(),), timeout=120)
+                                "--report-path", "/proc/self/fd/"+str(native_report.fileno())], check=False, cwd=root, env=env, stdout=native_report, stderr=subprocess.PIPE, pass_fds=(native_report.fileno(),), timeout=120)
                 native_report.seek(0)
                 report_bytes=p.stdout if isinstance(p.stdout,bytes) else native_report.read()
             if p.returncode not in (0, 42):

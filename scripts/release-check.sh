@@ -5,12 +5,14 @@ cd "$(dirname "$0")/.."
 export PATH="$PWD/.venv/bin:$PWD/.tools:$PATH"
 command -v opa
 command -v gitleaks
+ruff check appsec tests scripts
 python -m pip check
 python -m compileall -q appsec tests scripts
 bash scripts/test-postgres.sh
 opa test appsec/policy.rego tests/policy_test.rego
 npm --prefix web ci
 npm --prefix web run build
+(cd web && npx playwright test --config playwright.operations.config.ts)
 bash scripts/local.sh demo
 docker build -f deploy/api.production.Dockerfile -t appsec-api:release-check .
 docker build -f deploy/web.production.Dockerfile -t appsec-web:release-check .

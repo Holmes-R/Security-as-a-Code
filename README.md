@@ -37,7 +37,7 @@ Evidence JSON version 1 has exactly these fields:
 
 Scanner version also binds the bundled default rules. The explicit TOML, empty ignore file, clean scanner environment, and disabled inline `gitleaks:allow` suppressions prevent candidate configuration from waiving findings. Version mismatches and invalid reports are errors. Findings use scanner exit **42**; other nonzero exits are execution failures. Even exit 0 requires a valid empty report. Timeouts are incomplete scans.
 
-Paths are SHA-256 hashes of repository-relative path bytes; filenames themselves could contain secrets. For local investigation, hash a candidate path (without a newline) and compare it to the location digest. Reports never copy rule descriptions, matches, snippets or arbitrary scanner fields. The native report is captured in memory via `/dev/stdout`, sanitized immediately, and not saved. Scanner stdout/stderr and parser errors are suppressed. Temporary source checkouts are private and removed after scanning. This implementation targets POSIX systems; the installer targets Linux x86_64.
+Paths are SHA-256 hashes of repository-relative path bytes; filenames themselves could contain secrets. For local investigation, hash a candidate path (without a newline) and compare it to the location digest. Reports never copy rule descriptions, matches, snippets or arbitrary scanner fields. The native report is captured in memory via a Linux anonymous file descriptor, sanitized immediately, and not saved. Scanner stdout/stderr and parser errors are suppressed. Temporary source checkouts are private and removed after scanning. This implementation targets POSIX systems; the installer targets Linux x86_64.
 
 [policy.rego](appsec/policy.rego) is the only control decision implementation, invoked by both audit and replay:
 
@@ -105,3 +105,5 @@ Milestone 3 adds a local multi-tenant dashboard/API with Keycloak sign-in, scope
 Milestone 4 adds scheduled Django HSTS drift detection, exact-diff approval, local/GitHub PR providers and merged-revision verification. Run `PYTHONPATH=. python scripts/demo-m4.py` for the disposable local Git demonstration. See [MILESTONE4.md](MILESTONE4.md) for dashboard setup, provider permissions, audit semantics and observed verification limits.
 
 Milestone 6 adds production configuration, roles/audit, durable jobs, bounded pooling, observability and separate production packaging. Start with the [production readiness report](docs/production-readiness.md), [deployment runbook](docs/production-deployment.md), and [measured performance](docs/performance.md). Production startup requires external PostgreSQL/OIDC/TLS/secrets and immutable release images; it is not the development Compose stack.
+
+The expanded [Milestone 6 completion report](docs/milestone-6.md) includes administration, invitations, audit/job screens, quality checks, observed results and the proposed commit message.

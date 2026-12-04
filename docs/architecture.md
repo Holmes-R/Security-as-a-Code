@@ -13,3 +13,15 @@ The browser reaches OAuth2 Proxy, Keycloak, Nginx and FastAPI. The API checks me
 A manager assigns a published organization policy to a repository environment. The worker locks one schedule at a time. A failed transaction rolls back its state, observations and timeline together. The next poll can retry it while other schedules continue. Each scheduled run appears in history under `scheduled-<run_id>`. Findings link to the last failing observation and, once closed, the verification observation.
 
 The local Git provider edits a supported static HSTS assignment after a separate reviewer approves the plan digest. The provider supplies the merged revision. A matching fresh observation must pass before the finding closes. See [the remediation workflow](../MILESTONE4.md) for the state transitions.
+
+## Production operations and administration
+
+`config.py` supplies typed startup-validated settings to the API, worker and operator CLI. Offline evaluation remains independent. `database.py` pools bounded connections with explicit commit/rollback; `migrations.py` checks ordered migration digests. Apply 001–005 with owner credentials before starting production runtime credentials.
+
+`iam.py` owns the permission registry. Organization roles are the first authorization boundary; optional `application_restrictions` intersect those powers in repository operations and application lists. Organization/platform administrators retain recovery access. Organization-wide policies and audit remain visible according to organization membership. CI credentials bypass user roles only for their repository-scoped upload endpoint.
+
+`administration_api.py` adds typed invitation requests, acceptance and revocation, paged memberships and application restrictions. Invitations bind an existing Keycloak subject and expire exclusively at the stored instant. Acceptance locks the row, rechecks inviter permissions, inserts a missing membership and records acceptance atomically. Existing memberships are never overwritten by invitations. API modules import shared authorization functions lazily to avoid a route-registration cycle.
+
+`audit_events` is append-only with actor, organization, action/resource, timestamp, generated correlation ID, outcome and optional previous/new references. Business events commit with their mutation; request failures are sanitized operational logs. `operations_api.py` exposes authorized filtered export, durable job control, heartbeat health and metrics. The dashboard uses shared transport in `api.ts` and separate administration components.
+
+`reliable_jobs` leases/fences schedule processing, kills overdue children, persists retry/backoff and recovers interrupted work. `posture_store.py` archives observations before compacting recent schedule state. Findings close only on matching passing verification. Prometheus-compatible metrics and optional OTLP/HTTP JSON operation spans contain no native scanner/request content. Grafana/collector examples live in `deploy/monitoring`.

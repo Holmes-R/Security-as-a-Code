@@ -4,6 +4,7 @@ import copy
 import difflib
 import time
 from datetime import timedelta
+
 from .adapters import django_source, envelope
 from .core import InputError, canonical, digest, target
 from .milestone2 import check_policy, instant, make_run
@@ -43,7 +44,7 @@ def collect(provider, state, revision, at, policy=None):
         source=provider.read(revision,path)
         evidence=django_source(source,path,t)
         error=None if evidence['status']=='complete' else 'static configuration unresolved'
-    except Exception:
+    except Exception:  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
         evidence=envelope('django-static.v2',t,'1',digest(b'django-static-literal-v1'),'error',{'settings_path':path,'seconds':None})
         error='evidence collection failed; provider or collector unavailable'
     run=make_run(fingerprint([state['application'],state['environment'],revision,at,policy])[:32],effective(policy),t,{CONTROL:evidence},{'version':1,'exceptions':[]},at)
@@ -92,7 +93,7 @@ def tick(state, provider, at):
     state['attempt']+=1
     event=f"schedule:{slot}:{state['attempt']}"
     try:revision=provider.head()
-    except Exception:
+    except Exception:  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
         audit(state,'collector_failure',at,event_id=event,reason='repository revision unavailable')
         state['retry_at']=(now+timedelta(seconds=10*state['attempt'])).isoformat();return True
     observation=collect(provider,state,revision,at)
@@ -177,7 +178,7 @@ def publish(state, provider, pid, at, permission):
         if provider.head()!=c['base_commit']:
             p['status']='stale';audit(state,'plan_stale',at,plan=pid,pr=p['pr'],reason='base moved during provider operation; fresh review required');return p
         p['status']='pr_open';audit(state,'pull_request_opened',at,plan=pid,pr=p['pr'])
-    except Exception:
+    except Exception:  # noqa: BLE001 -- Trust boundary: arbitrary provider failures are sanitized and fail closed.
         p['status']='failed';audit(state,'plan_failed',at,plan=pid,reason='provider write failed; reconcile deterministic branch before replanning')
     return p
 

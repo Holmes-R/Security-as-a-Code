@@ -28,6 +28,7 @@ def require_platform(conn, user):
 @router.get("/api/v1/orgs/{org}/audit/export")
 def audit_history(
     org: str,
+    event: str | None = Query(None, max_length=100, pattern=r"^[a-z_.]+$"),
     after: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     *,
@@ -37,8 +38,8 @@ def audit_history(
     org = identifier(org)
     access(conn, user, org)
     rows = conn.execute(
-        "SELECT id,actor,event,resource,correlation_id,created_at,details FROM audit_events WHERE org_id=%s AND id>%s ORDER BY id LIMIT %s",
-        (org, after, limit + 1),
+        "SELECT id,actor,event,resource,correlation_id,created_at,details,previous_ref,new_ref,outcome FROM audit_events WHERE org_id=%s AND id>%s AND (%s::text IS NULL OR event=%s) ORDER BY id LIMIT %s",
+        (org, after, event, event, limit + 1),
     ).fetchall()
     return {
         "items": [
@@ -50,6 +51,7 @@ def audit_history(
                 "correlation_id": r[4],
                 "at": r[5].isoformat(),
                 "details": r[6],
+                "previous_ref": r[7], "new_ref": r[8], "outcome": r[9],
             }
             for r in rows[:limit]
         ],

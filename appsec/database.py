@@ -110,7 +110,8 @@ def connection(dsn):
                 dsn, cfg.pool_size, cfg.pool_timeout, cfg.statement_timeout_ms
             )
         pool = _pools[key]
-    with pool.connection() as conn:
+    from .telemetry import span
+    with span('database.transaction'), pool.connection() as conn:
         yield conn
 
 

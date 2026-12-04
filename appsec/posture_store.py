@@ -1,9 +1,11 @@
 """PostgreSQL schedule locking and immutable observations/timeline, using existing history."""
 import uuid
+
 from psycopg.types.json import Jsonb
+
+from .audit import record as audit_event
 from .core import InputError
 from .history import ingest
-from .audit import record as audit_event
 
 
 def save(conn,repo,environment,state):

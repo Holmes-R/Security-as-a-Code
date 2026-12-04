@@ -1,11 +1,12 @@
 import copy
 import json
 import os
-from pathlib import Path
 import unittest
-from appsec.core import InputError, target, read_evidence
-from appsec.adapters import semgrep_report, django_source
-from appsec.milestone2 import resolve, make_run, replay, decisions
+from pathlib import Path
+
+from appsec.adapters import django_source, semgrep_report
+from appsec.core import InputError, read_evidence, target
+from appsec.milestone2 import decisions, make_run, replay, resolve
 
 T = target('example/repository','a'*40)
 AT = '2026-12-04T00:00:00Z'
@@ -76,7 +77,7 @@ class Milestone2Tests(unittest.TestCase):
 @unittest.skipUnless(os.environ.get('APPSEC_TEST_DATABASE_URL'),'disposable PostgreSQL URL required')
 class PostgresTests(unittest.TestCase):
     def test_migration_ingestion_immutability(self):
-        from appsec.history import connect,migrate,ingest
+        from appsec.history import connect, ingest, migrate
         with connect(os.environ['APPSEC_TEST_DATABASE_URL']) as conn:
             migrate(conn);migrate(conn)
             original=run();ingest(conn,original);ingest(conn,original)
@@ -85,5 +86,5 @@ class PostgresTests(unittest.TestCase):
             conflict=copy.deepcopy(original);conflict['run_id']='historical';conflict['effective']['sources']={}
             with self.assertRaises(InputError):ingest(conn,conflict)
             conn.commit()
-            with self.assertRaises(Exception):
-                with conn.transaction():conn.execute("DELETE FROM appsec_runs WHERE id='historical'")
+            from psycopg.errors import RaiseException
+            with self.assertRaises(RaiseException), conn.transaction():conn.execute("DELETE FROM appsec_runs WHERE id='historical'")

@@ -1,10 +1,10 @@
 """Upload a saved v2 run later, without changing local evaluation behavior."""
 import json
 import os
-from pathlib import Path
 import sys
-import urllib.request
 import urllib.error
+import urllib.request
+from pathlib import Path
 
 payload=Path(sys.argv[1]).read_bytes()
 url=os.environ['APPSEC_API_URL'].rstrip('/')+'/api/v1/ci/runs'

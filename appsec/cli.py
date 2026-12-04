@@ -1,8 +1,19 @@
 import argparse
 import json
-from pathlib import Path
 import sys
-from .core import CONTROL, InputError, ToolError, canonical, digest, evaluate, policy, read_evidence, target
+from pathlib import Path
+
+from .core import (
+    CONTROL,
+    InputError,
+    ToolError,
+    canonical,
+    digest,
+    evaluate,
+    policy,
+    read_evidence,
+    target,
+)
 from .scanner import scan
 
 

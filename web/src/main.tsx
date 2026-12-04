@@ -1,18 +1,10 @@
+import {api} from './api';
+import {Administration, Invitations, Onboarding, ServiceIdentities, ApplicationAccess} from './Administration';
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import './style.css';
 import {Posture} from './Posture';
 type Obj = Record<string, any>;
-async function api(path:string, method='GET', body?:unknown) {
-  const response = await fetch('/api/v1'+path,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
-  if(!response.ok) {
-    const message = await response.json().catch(()=>null);
-    if (typeof message?.detail === 'string' && response.status !== 401 && response.status !== 403)
-      throw new Error(message.detail);
-    throw new Error(response.status===401?'Sign in required.':response.status===403?'You are not authorized for this action.':`Request failed (${response.status}).`);
-  }
-  return response.json();
-}
 function App(){
   const [identity,setIdentity]=useState<Obj|null>(null),[org,setOrg]=useState(''),[screen,setScreen]=useState('applications'),[repo,setRepo]=useState(''),[runId,setRunId]=useState('');
   const [page,setPage]=useState(0),[gate,setGate]=useState('');
@@ -27,14 +19,14 @@ function App(){
   useEffect(()=>{
     if(!org)return; let active=true;setBusy(true);setError('');setResult(null);
     const path=screen==='applications'?`/orgs/${org}/applications`:screen==='history'?`/repositories/${repo}/runs?limit=21&offset=${page*20}${gate?'&gate='+gate:''}`:screen==='detail'?`/repositories/${repo}/runs/${encodeURIComponent(runId)}`:`/orgs/${org}/policies`;
-    const request=screen==='posture'?Promise.resolve(true):screen==='management'?Promise.all([api(path),repo?api(`/repositories/${repo}/exceptions`):Promise.resolve([])]):api(path);
+    const request=['posture','administration','audit','jobs'].includes(screen)?Promise.resolve(true):screen==='management'?Promise.all([api(path),repo?api(`/repositories/${repo}/exceptions`):Promise.resolve([])]):api(path);
     request.then(x=>{if(active)setResult({key,value:x})}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setBusy(false)});return()=>{active=false};
   },[key]);
   async function act(action:()=>Promise<unknown>){setError('');setNotice('');try{await action();setNotice('Saved.');setRefresh(x=>x+1)}catch(e){setError(e instanceof Error?e.message:'Invalid input.')}}
   function history(id:string){setPage(0);setGate('');setRepo(id);setScreen('history')}
   return <><header><strong>Security-as-Code</strong><a href="/oauth2/sign_out">Sign out</a></header><main>
     <label>Organization <select value={org} onChange={e=>{setText('');setNotice('');setName('');setRepoName('');setOrg(e.target.value);setRepo('');setScreen('applications')}}>{identity?.organizations.map((o:Obj)=><option key={o.id} value={o.id}>{o.name} · {o.role}</option>)}</select></label>
-    <nav><button onClick={()=>setScreen('applications')}>Applications</button>{repo&&<button onClick={()=>setScreen('history')}>Run history</button>}{repo&&<button onClick={()=>setScreen('posture')}>Posture & remediation</button>}<button onClick={()=>setScreen('management')}>Policies & exceptions</button></nav>
+    <Invitations/><Onboarding/><nav><button onClick={()=>setScreen('applications')}>Applications</button>{repo&&<button onClick={()=>setScreen('history')}>Run history</button>}{repo&&<button onClick={()=>setScreen('posture')}>Posture & remediation</button>}<button onClick={()=>setScreen('management')}>Policies & exceptions</button><button onClick={()=>setScreen('audit')}>Audit log</button>{manage&&<button onClick={()=>setScreen('jobs')}>Background jobs</button>}{['admin','organization_admin','platform_admin'].includes(role)&&<button onClick={()=>setScreen('administration')}>Administration</button>}</nav>
     {error&&<div role="alert">{error} <a href="/oauth2/start?rd=/">Sign in</a><button onClick={()=>setRefresh(x=>x+1)}>Retry</button></div>}{notice&&<p role="status">{notice}</p>}
     {!org&&identity&&<p>No organization membership. Ask an administrator to grant access.</p>}{busy&&<p role="status">Loading…</p>}
     {!busy&&data&&screen==='applications'&&<><h1>Applications</h1>{!data.length&&<p>No registered applications.</p>}{data.map((a:Obj)=><article key={a.repository_id||a.id}><h2>{a.name}</h2><p>{a.repository} · {a.run_count} runs</p>{a.repository_id&&<button onClick={()=>history(a.repository_id)}>View runs for {a.name}</button>}</article>)}{manage&&<form onSubmit={e=>{e.preventDefault();act(()=>api(`/orgs/${org}/applications`,'POST',{name,repository:repoName}))}}><h2>Register application</h2><label>Name<input required value={name} onChange={e=>setName(e.target.value)}/></label><label>Repository identity<input required placeholder="owner/repo" value={repoName} onChange={e=>setRepoName(e.target.value)}/></label><button>Register</button></form>}</>}
@@ -56,6 +48,9 @@ function App(){
       {manage&&<button onClick={()=>act(()=>api(`/orgs/${org}/policies`,'POST',JSON.parse(text)))}>Publish policy</button>}
       {repo?<>{role!=='auditor'&&<button onClick={()=>act(()=>api(`/repositories/${repo}/exceptions`,'POST',JSON.parse(text)))}>Request exception</button>}<h2>Exception requests</h2>{!data[1].length&&<p>No exception requests.</p>}{data[1].map((x:Obj)=><article key={x.id}><h3>{x.exception.id} · {x.status}</h3><pre>{JSON.stringify(x.exception,null,2)}</pre>{approve&&x.status==='pending'&&x.requested_by!==identity?.subject&&<><button onClick={()=>act(()=>api(`/repositories/${repo}/exceptions/${x.id}/review`,'POST',{approve:true}))}>Approve exception</button><button onClick={()=>act(()=>api(`/repositories/${repo}/exceptions/${x.id}/review`,'POST',{approve:false}))}>Reject exception</button></>}</article>)}</>:<p>Select a repository from Applications → View runs to manage its exceptions.</p>}
     </>}
+    {org&&['administration','audit','jobs'].includes(screen)&&<Administration key={org+repo+screen} org={org} repo={repo} admin={['admin','organization_admin','platform_admin'].includes(role)} manage={manage} view={screen}/>}
+    {screen==='administration'&&org&&['admin','organization_admin','platform_admin'].includes(role)&&<ApplicationAccess key={org} org={org}/>}
+    {screen==='administration'&&repo&&manage&&<ServiceIdentities key={repo} repo={repo}/>}
   </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

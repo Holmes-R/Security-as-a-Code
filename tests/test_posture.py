@@ -1,14 +1,14 @@
 import copy
 import json
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
+from appsec import posture as p
 from appsec.core import InputError
 from appsec.git_provider import LocalGit
-from appsec import posture as p
 
 AT='2026-12-04T00:00:00Z'
 LATER='2026-12-04T01:00:00Z'

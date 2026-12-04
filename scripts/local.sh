@@ -28,3 +28,5 @@ docker compose exec -T --user root api install -d -o appsec -g appsec /repos/dem
 docker compose exec -T api python - < scripts/seed-m4-hosted.py
 PYTHONPATH=. .venv/bin/python scripts/hosted-fixture.py
 APPSEC_POSTURE_E2E=1 npm --prefix web run test:e2e
+
+bash scripts/backup-restore.sh

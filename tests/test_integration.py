@@ -4,20 +4,22 @@ import contextlib
 import io
 import json
 import os
-from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 import uuid
+from pathlib import Path
+from unittest.mock import patch
 
-from appsec.cli import main
 from test_hosted import AVAILABLE
 from test_milestone2 import run
 from test_posture import policy
 
+from appsec.cli import main
+
 if AVAILABLE:
     from fastapi.testclient import TestClient
     from psycopg import OperationalError
+
     from appsec import hosted, posture_worker
     from appsec.history import connect
     from appsec.milestone2 import make_run

@@ -28,3 +28,7 @@ Reviewed 4 December 2026. Each classification covers the local M1–M4 contract 
 Run history now uses timestamp ordering and a stable ID tiebreaker, server-side gate filtering and pagination. Application counts come from hosted runs. Dashboard responses are keyed to the active view. Posture findings open their original run and verification evidence. The worker isolates schedule failures and retries after rollback. Database outages surface as HTTP 503, while liveness remains independent of storage.
 
 The initial browser run failed at identity lookup. Adding the Keycloak basic client scope to the local realm restored subject claims. Both workflows then passed on a fresh realm.
+
+## Milestone 6 follow-up
+
+See [milestone-6.md](milestone-6.md) for the current completion report. Typed configuration, centralized roles, durable jobs, pooling, production packaging and operational APIs are implemented. This follow-up adds invitations, application restrictions, administrative/job/audit screens, migration 005 and OTLP/Grafana configuration. Ruff and frontend production builds pass; 49 Python tests pass with nine DB skips, and ten Rego tests pass. New migration/API/restore and browser deployment checks are **implemented but not locally verified** because Docker and listening sockets are unavailable. Production readiness remains conditional.

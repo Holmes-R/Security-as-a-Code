@@ -35,9 +35,9 @@ def sanitize(details):
     return result
 
 
-def record(conn, org, actor, event, resource="", **details):
+def record(conn, org, actor, event, resource="", *, previous_ref=None, new_ref=None, outcome="success", **details):
     conn.execute(
-        "INSERT INTO audit_events(org_id,actor,event,resource,correlation_id,details) VALUES (%s,%s,%s,%s,%s,%s)",
+        "INSERT INTO audit_events(org_id,actor,event,resource,correlation_id,details,previous_ref,new_ref,outcome) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
         (
             org,
             str(actor),
@@ -45,5 +45,6 @@ def record(conn, org, actor, event, resource="", **details):
             str(resource),
             correlation_id.get(),
             Jsonb(sanitize(details)),
+            previous_ref, new_ref, outcome,
         ),
     )

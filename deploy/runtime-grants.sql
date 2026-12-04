@@ -7,3 +7,5 @@ GRANT INSERT ON organizations,memberships,applications,repositories,ci_credentia
 GRANT UPDATE ON memberships,ci_credentials,exception_reviews,posture_schedules,reliable_jobs,worker_heartbeats,operation_counters TO appsec_runtime;
 GRANT DELETE ON reliable_jobs,posture_deliveries,worker_heartbeats TO appsec_runtime;
 -- No CREATE, TRUNCATE, migration-checksum writes, platform-admin grants, or immutable history/audit updates/deletes.
+GRANT INSERT, UPDATE ON organization_invitations TO appsec_runtime;
+GRANT INSERT, UPDATE ON application_restrictions TO appsec_runtime;

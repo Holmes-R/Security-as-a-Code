@@ -22,3 +22,14 @@ appsec = ["*.rego", "*.toml", "migrations/*.sql"]
 
 [tool.setuptools]
 packages = ["appsec"]
+
+[tool.ruff.lint]
+extend-select = ["I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+# These exact bytes identify historical evaluator bundles. Cleanup requires a bundle migration.
+[tool.ruff.lint.per-file-ignores]
+"appsec/core.py" = ["I001", "PLW1510"]
+"appsec/milestone2.py" = ["I001", "F401", "FURB162", "UP017"]

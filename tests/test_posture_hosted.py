@@ -1,13 +1,14 @@
 import os
 import unittest
-import tempfile
-from pathlib import Path
-from unittest.mock import patch
 import uuid
+from unittest.mock import patch
+
 from test_hosted import AVAILABLE
 from test_posture import policy
+
 if AVAILABLE:
     import test_hosted as hosted_tests
+
     from appsec import posture_api
 
 
@@ -46,7 +47,9 @@ class PostureDatabaseTests(unittest.TestCase):
 @unittest.skipUnless(AVAILABLE,'web dependencies required')
 class WebhookAuthenticationTests(unittest.TestCase):
     def test_raw_body_signature_and_tampering(self):
-        import hmac,hashlib
+        import hashlib
+        import hmac
+
         from fastapi import HTTPException
         raw=b'{"number":7}'
         signature='sha256='+hmac.new(b'local-key',raw,hashlib.sha256).hexdigest()

@@ -1,15 +1,16 @@
 """Explicit disposable Compose setup: a real local Git repository and authorized tenant schedule."""
-from datetime import datetime,timezone,timedelta
-import json
 import os
-from pathlib import Path
 import subprocess
 import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
 from psycopg.types.json import Jsonb
+
+from appsec import posture as p
+from appsec.git_provider import LocalGit
 from appsec.history import connect
 from appsec.hosted import hosted_migrate
-from appsec.git_provider import LocalGit
-from appsec import posture as p
 from appsec.posture_store import save
 
 root=Path('/repos/demo');root.mkdir(parents=True,exist_ok=True)
@@ -28,11 +29,11 @@ with connect(os.environ['APPSEC_DATABASE_URL']) as conn:
     conn.execute('INSERT INTO hosted_policies(id,org_id,created_by,body) VALUES (%s,%s,%s,%s)',(pid,org,admin,Jsonb(policy)))
     state=p.initial(aid,'staging','demo/m4',policy)
     provider=LocalGit(root)
-    at=datetime.now(timezone.utc)-timedelta(hours=1)
+    at=datetime.now(UTC)-timedelta(hours=1)
     p.tick(state,provider,at.isoformat())
     base=provider.head();regression=provider.commit_file(base,'settings.py',source.replace('7200','0'),'introduce regression')
     provider.git('update-ref','refs/heads/main',regression,base)
-    at=datetime.now(timezone.utc);p.tick(state,provider,at.isoformat())
+    at=datetime.now(UTC);p.tick(state,provider,at.isoformat())
     p.audit(state,'schedule_created',at.isoformat(),actor=admin,hosted_policy_id=pid,policy_version=p.fingerprint(policy))
     conn.execute('INSERT INTO posture_schedules VALUES (%s,%s,%s,%s,%s,now())',(rid,'staging',aid,'local-demo',Jsonb(state)))
     save(conn,rid,'staging',state)
