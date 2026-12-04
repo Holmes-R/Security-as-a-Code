@@ -3,3 +3,5 @@
 nav{flex-wrap:wrap;align-items:center}.table-scroll{overflow-x:auto}button:disabled{opacity:.55;cursor:default}td,article{overflow-wrap:anywhere}
 
 input[type=checkbox]{display:inline-block;width:auto;margin-right:8px}button:focus-visible,a:focus-visible{outline:3px solid #e9a52f;outline-offset:3px}
+
+.policy-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.policy-grid>div{min-width:0}.policy-highlight{font-family:monospace;line-height:1.5;max-height:400px;overflow:auto}.line-number{color:#667986;display:inline-block;width:3em;user-select:none}.yaml-key{color:#044d8a;font-weight:bold}.yaml-comment{color:#43614d}.yaml-value{color:#7c2357}#policy-source{font-family:monospace;line-height:1.5}@media(max-width:760px){.policy-grid{grid-template-columns:1fr}}

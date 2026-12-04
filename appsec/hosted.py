@@ -272,7 +272,7 @@ def detail(repo: str,run_id: str,user=Depends(subject),conn=Depends(db)):
 @app.get('/api/v1/orgs/{org}/policies')
 def policies(org: str,user=Depends(subject),conn=Depends(db),offset: int=Query(0,ge=0,le=10000),limit: int=Query(200,ge=1,le=200)):
     org=identifier(org);access(conn,user,org)
-    return [{'id':str(r[0]),'policy':r[1],'created_at':r[2].isoformat()} for r in conn.execute('SELECT id,body,created_at FROM hosted_policies WHERE org_id=%s ORDER BY created_at DESC,id LIMIT %s OFFSET %s',(org,limit,offset)).fetchall()]
+    return [{'id':str(r[0]),'policy':r[1],'created_at':r[2].isoformat()} for r in conn.execute('SELECT id,body,created_at FROM hosted_policies p WHERE org_id=%s AND NOT EXISTS(SELECT 1 FROM policy_publications x WHERE x.hosted_policy_id=p.id) ORDER BY created_at DESC,id LIMIT %s OFFSET %s',(org,limit,offset)).fetchall()]
 
 
 @app.post('/api/v1/orgs/{org}/policies',status_code=201)
@@ -332,6 +332,8 @@ def approved_exceptions(repo: str,user=Depends(subject),conn=Depends(db)):
 @app.get('/api/v1/orgs/{org}/policies/{policy_id}')
 def policy_detail(org: str,policy_id: str,user=Depends(subject),conn=Depends(db)):
     org=identifier(org);access(conn,user,org)
+    if conn.execute('SELECT 1 FROM policy_publications WHERE hosted_policy_id=%s AND org_id=%s',(identifier(policy_id),org)).fetchone():
+        raise HTTPException(409,'advanced policy must be retrieved as a pinned bundle')
     row=conn.execute('SELECT body FROM hosted_policies WHERE org_id=%s AND id=%s',(org,identifier(policy_id))).fetchone()
     if not row: raise HTTPException(404,'policy unavailable')
     return row[0]
@@ -403,3 +405,15 @@ app.include_router(operations_router)
 from .administration_api import router as administration_router
 
 app.include_router(administration_router)
+
+from .policy_api import router as policy_workspace_router
+
+app.include_router(policy_workspace_router)
+
+
+from .policy_management import PolicyError
+
+
+@app.exception_handler(PolicyError)
+async def invalid_advanced_policy(request, exc):
+    return JSONResponse({'detail':exc.diagnostic['path']+': '+exc.diagnostic['message'], 'diagnostics':[exc.diagnostic]}, status_code=422)

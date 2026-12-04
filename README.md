@@ -107,3 +107,5 @@ Milestone 4 adds scheduled Django HSTS drift detection, exact-diff approval, loc
 Milestone 6 adds production configuration, roles/audit, durable jobs, bounded pooling, observability and separate production packaging. Start with the [production readiness report](docs/production-readiness.md), [deployment runbook](docs/production-deployment.md), and [measured performance](docs/performance.md). Production startup requires external PostgreSQL/OIDC/TLS/secrets and immutable release images; it is not the development Compose stack.
 
 The expanded [Milestone 6 completion report](docs/milestone-6.md) includes administration, invitations, audit/job screens, quality checks, observed results and the proposed commit message.
+
+Advanced policy management adds v3 authoring, hierarchical requirements, independent review/publication, simulations and pinned offline bundles. Run `bash scripts/demo-policy.sh` for the synthetic local workflow, or open **Policy workspace** in the dashboard. [Specification, setup, commands and verification](docs/milestone-7.md).

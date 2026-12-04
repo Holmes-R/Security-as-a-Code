@@ -47,3 +47,14 @@ bash scripts/local.sh demo
 ```
 
 The synthetic operations browser tests use a separate Vite listener on 5178. The full demo now includes backup/restore/readback using a uniquely named disposable restore database. See [milestone-6.md](milestone-6.md) for observed outcomes and environment restrictions.
+
+## Policy workspace
+
+Start the existing stack and open **Policy workspace**. Use developer to author/request review, approver to approve another actor's exact version and admin to publish. Select a repository before simulating saved evidence. Configure/attest evidence sources before using templates.
+
+```bash
+bash scripts/demo-policy.sh       # offline synthetic CLI flow
+bash scripts/local.sh demo        # fresh hosted approval/browser/restore flow
+```
+
+The full demo generates `runs/policy-demo/` and includes `web/tests/policy.spec.ts`. Production deployments must apply migration 006 and reapply runtime grants. Scheduled publication requires the worker. See [milestone-7.md](milestone-7.md) for exact commands and the v3/legacy gate boundary.

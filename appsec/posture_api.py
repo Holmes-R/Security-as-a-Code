@@ -36,6 +36,8 @@ def list_schedules(repo: str,user=Depends(subject),conn=Depends(db)):
 def configure_schedule(repo: str,environment: str,body: dict,user=Depends(subject),conn=Depends(db)):
     repo=identifier(repo);org,identity=repository(conn,user,repo,'manage')
     fields(body,['policy_id','integration','interval'],'schedule')
+    if conn.execute('SELECT 1 FROM policy_publications WHERE hosted_policy_id=%s AND org_id=%s',(identifier(body['policy_id']),org)).fetchone():
+        raise HTTPException(409,'advanced policy requires a pinned bundle evaluator; legacy schedule cannot drop inherited/evidence requirements')
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',environment) or type(body['integration']) is not str:raise HTTPException(422,'invalid schedule')
     # Prevent simultaneous first creation and update, before a row exists to lock.
     conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(repo+':'+environment,))

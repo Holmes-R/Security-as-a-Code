@@ -1,0 +1,46 @@
+import {test,expect,Page} from '@playwright/test';
+import fs from 'node:fs';
+async function login(page:Page,name:string){
+ await page.context().clearCookies();await page.goto('/oauth2/start?rd=/');
+ await page.locator('#username').fill(name);await page.locator('#password').fill('local-'+name);await page.locator('#kc-login').click();
+ await expect(page.getByRole('heading',{name:'Applications',exact:true})).toBeVisible();
+}
+test('organization publication, inherited preview, simulation and independent approval',async({page})=>{
+ await login(page,'admin');
+ const me=await (await page.request.get('/api/v1/me')).json();const org=me.organizations[0].id;
+ const base=`/api/v1/orgs/${org}/policy-workspace`;
+ const app=await (await page.request.post(`/api/v1/orgs/${org}/applications`,{data:{name:'policy-demo',repository:'example/repository'}})).json();
+ const credential=await (await page.request.post(`/api/v1/repositories/${app.repository_id}/credentials`)).json();
+ const original=JSON.parse(fs.readFileSync('../runs/policy-demo/run.json','utf8'));
+ expect((await page.request.post('/api/v1/ci/runs',{headers:{Authorization:'Bearer '+credential.token},data:original})).status()).toBe(200);
+ const source=fs.readFileSync('../examples/policies/organization.yaml','utf8');
+ const draft=await (await page.request.post(base+'/versions',{data:{source}})).json();
+ expect((await page.request.post(base+`/versions/${draft.id}/transition`,{data:{action:'request_review',edit_version:1}})).status()).toBe(200);
+ await login(page,'approver');
+ expect((await page.request.post(base+`/versions/${draft.id}/transition`,{data:{action:'approve',edit_version:2,comment:'Synthetic baseline approved'}})).status()).toBe(200);
+ await login(page,'admin');
+ expect((await page.request.post(base+`/versions/${draft.id}/transition`,{data:{action:'publish',edit_version:3}})).status()).toBe(200);
+ await login(page,'developer');
+ await page.getByRole('button',{name:'View runs for policy-demo'}).click();
+ await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ await page.getByLabel('Policy YAML',{exact:true}).fill(fs.readFileSync('../examples/policies/application.yaml','utf8'));
+ await expect(page.getByText('Policy is valid.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Preview effective policy'}).click();
+ await expect(page.getByLabel('Policy preview result')).toContainText('application-policy');
+ await page.getByLabel('Saved run ID (selected repository)').fill('original-policy-run');
+ await page.getByRole('button',{name:'Simulate proposed policy'}).click();
+ await expect(page.getByLabel('Policy preview result')).toContainText('"estimated_gate_changes": 1');
+ await page.getByRole('button',{name:'Save draft',exact:true}).click();
+ await page.getByRole('button',{name:'Request review',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Approve exact version'})).toHaveCount(0);
+ await login(page,'approver');await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ await page.getByRole('button',{name:'application-policy v1',exact:true}).click();
+ await page.getByRole('button',{name:'Approve exact version'}).click();
+ await expect(page.getByText('Lifecycle: approved',{exact:true})).toBeVisible();
+ await login(page,'admin');await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ await page.getByRole('button',{name:'application-policy v1',exact:true}).click();
+ await page.getByRole('button',{name:'Publish approved version'}).click();
+ await expect(page.getByText('Lifecycle: published',{exact:true})).toBeVisible();
+ const stored=await (await page.request.get(`/api/v1/repositories/${app.repository_id}/runs/original-policy-run`)).json();
+ expect(stored.decision.gate).toBe('allow');
+});

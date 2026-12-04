@@ -19,6 +19,9 @@ from .scanner import scan
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == 'policy':
+        from .policy_cli import main as policy_main
+        return policy_main(argv[1:])
     if argv and argv[0] in {'catalog','effective-policy','decide','replay','collect-django','collect-semgrep','import-semgrep','migrate','ingest','history-replay'}:
         from .cli2 import main as main2
         return main2(argv)

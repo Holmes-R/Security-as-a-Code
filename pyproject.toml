@@ -18,7 +18,7 @@ postgres = ["psycopg[binary]>=3.2,<4"]
 appsec = "appsec.cli:main"
 
 [tool.setuptools.package-data]
-appsec = ["*.rego", "*.toml", "migrations/*.sql"]
+appsec = ["*.rego", "*.toml", "*.json", "migrations/*.sql"]
 
 [tool.setuptools]
 packages = ["appsec"]

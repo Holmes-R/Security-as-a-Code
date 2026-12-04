@@ -1,0 +1,32 @@
+version: 3
+id: application-policy
+revision: 1
+level: application
+metadata:
+  description: Migrated policy
+  owner: unassigned
+  tags: []
+selectors:
+  applications:
+  - '*'
+  environments:
+  - '*'
+  business_units:
+  - '*'
+  teams:
+  - '*'
+controls:
+  django.hsts:
+    mandatory: true
+    scope: committed-tree
+    parameters:
+      min_seconds: 7200
+      settings_path: settings.py
+    evidence:
+      type: django-static.v2
+      scanner_versions: []
+      ruleset_versions: []
+evaluation:
+  unknown: block
+  mode: all
+exception_refs: []

@@ -9,3 +9,7 @@ GRANT DELETE ON reliable_jobs,posture_deliveries,worker_heartbeats TO appsec_run
 -- No CREATE, TRUNCATE, migration-checksum writes, platform-admin grants, or immutable history/audit updates/deletes.
 GRANT INSERT, UPDATE ON organization_invitations TO appsec_runtime;
 GRANT INSERT, UPDATE ON application_restrictions TO appsec_runtime;
+GRANT INSERT ON policy_drafts,policy_reviews,policy_publications,policy_active TO appsec_runtime;
+GRANT UPDATE ON policy_drafts,policy_active TO appsec_runtime;
+GRANT DELETE ON policy_active TO appsec_runtime;
+GRANT INSERT ON policy_bundles TO appsec_runtime;

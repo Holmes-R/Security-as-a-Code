@@ -42,3 +42,9 @@ The new operational tests and production release checks are described in [produc
 Latest follow-up: 58 Python tests discovered, 49 passed, nine PostgreSQL tests skipped. Ten Rego tests passed. Repository Ruff checks now pass with documented immutable-evaluator exclusions; Python compilation, dependency consistency, shell syntax and TypeScript/Vite build passed. `scripts/quality.sh` repeats these checks. `tests/test_administration.py` adds typed/API schema, invitation boundary, permission/retry and optional database checks.
 
 Two synthetic browser contract tests are in `web/tests/operations.spec.ts`; run with `web/playwright.operations.config.ts`. They are excluded from the real Keycloak suite because they mock API responses. Execution here was blocked by listener EPERM; real stack tests and migration/restore/load checks were blocked by Docker permission denial. Neither is counted as passed. The release script runs both browser suites separately. Full results and commands are in [milestone-6.md](milestone-6.md).
+
+## Advanced policy regression
+
+`tests/test_policy_management.py` covers schema/migration, hierarchy/conflicts, origins, exception expiry, simulations, scalar editor synchronization, pinned bundles, offline cache, review authorization and CLI exits. Optional PostgreSQL tests cover immutable publication, rollback, concurrent publishing and scheduled publication. `web/tests/policy.spec.ts` adds the full organization/developer/reviewer flow; the synthetic operations suite also checks editor synchronization.
+
+Observed: 75 Python tests discovered, 63 passed, 12 PostgreSQL-dependent skipped; ten Rego tests passed; Ruff, compilation, shell syntax and TypeScript/Vite production build passed. Docker access and Vite listeners are denied here, so SQL/browser checks remain unverified. Run `scripts/quality.sh`, `scripts/test-postgres.sh` and `scripts/local.sh demo` on a disposable enabled host. See [milestone-7.md](milestone-7.md).

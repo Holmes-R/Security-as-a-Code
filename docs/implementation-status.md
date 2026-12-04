@@ -32,3 +32,7 @@ The initial browser run failed at identity lookup. Adding the Keycloak basic cli
 ## Milestone 6 follow-up
 
 See [milestone-6.md](milestone-6.md) for the current completion report. Typed configuration, centralized roles, durable jobs, pooling, production packaging and operational APIs are implemented. This follow-up adds invitations, application restrictions, administrative/job/audit screens, migration 005 and OTLP/Grafana configuration. Ruff and frontend production builds pass; 49 Python tests pass with nine DB skips, and ten Rego tests pass. New migration/API/restore and browser deployment checks are **implemented but not locally verified** because Docker and listening sockets are unavailable. Production readiness remains conditional.
+
+## Advanced policy management
+
+Version 3 specification/schema, deterministic hierarchy, control registry/templates, editor, review lifecycle, simulations, scheduled publication and pinned offline distribution are implemented. The current full suite has 75 tests: 63 passed and 12 database tests skipped; ten Rego tests, Ruff and frontend build pass. The database lifecycle/concurrency and real browser workflow are implemented but not verified in this restricted environment. Existing evaluator bytes and earlier migrations remain unchanged. Details and limitations: [milestone-7.md](milestone-7.md).

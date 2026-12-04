@@ -11,3 +11,5 @@ web/test-results/
 web/playwright-report/
 *.dump
 .env
+
+.appsec/

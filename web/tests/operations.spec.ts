@@ -31,3 +31,23 @@ test('auditor has audit access and no administration mutations',async({page})=>{
  await expect(page.getByRole('button',{name:'Background jobs',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Audit log'})).toBeVisible();
 });
+
+test('policy YAML and visual scalar editor stay synchronized',async({page})=>{
+ const policy={version:3,id:'example-policy',revision:1,level:'organization',metadata:{owner:'team',description:'Synthetic policy',tags:[]},controls:{'django.hsts':{mandatory:true,scope:'committed-tree',parameters:{min_seconds:3600,settings_path:'settings.py'},evidence:{}}}};
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  let value:unknown=[];
+  if(path.endsWith('/me'))value={subject:'author',organizations:[{id:'org',name:'Synthetic',role:'developer'}]};
+  else if(path.endsWith('/schema'))value={properties:{metadata:{properties:{owner:{}}},controls:{}}};
+  else if(path.endsWith('/validate')){const body=route.request().postDataJSON();value={valid:true,policy:{...policy,controls:{'django.hsts':{...policy.controls['django.hsts'],parameters:{min_seconds:body.source.includes('7200')?7200:3600,settings_path:'settings.py'}}}},diagnostics:[]}}
+  else if(path.endsWith('/patch')){const body=route.request().postDataJSON();value={source:body.source.replace('3600','7200'),policy}}
+  await route.fulfill({json:value});
+ });
+ await page.goto('/');await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ await page.getByLabel('Policy YAML',{exact:true}).fill('# Preserve this comment\nmin_seconds: 3600\n');
+ await expect(page.getByText('Policy is valid.',{exact:true})).toBeVisible();
+ await page.getByLabel('min_seconds',{exact:true}).fill('7200');await page.getByLabel('min_seconds',{exact:true}).press('Tab');
+ await expect(page.getByLabel('Policy YAML',{exact:true})).toHaveValue('# Preserve this comment\nmin_seconds: 7200\n');
+ await expect(page.getByRole('button',{name:'Save draft',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Approve exact version'})).toHaveCount(0);
+});
