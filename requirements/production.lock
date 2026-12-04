@@ -1,0 +1,20 @@
+# Exact transitive runtime versions; target CPython 3.12 on Linux.
+annotated-types==0.8.0
+anyio==4.16.0
+cffi==2.1.1
+click==8.5.1
+cryptography==44.0.2
+fastapi==0.115.11
+h11==0.16.0
+idna==3.20
+psycopg==3.3.9
+psycopg-binary==3.3.9
+pycparser==3.12
+pydantic==2.14.4
+pydantic-core==2.50.5
+PyJWT==2.15.1
+PyYAML==6.0.4
+starlette==0.46.2
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uvicorn==0.34.0

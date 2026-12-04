@@ -1,0 +1,110 @@
+# External TLS ingress and managed PostgreSQL/OIDC are required. No development credentials or IdP are included.
+x-api-environment: &api-environment
+  APPSEC_ENV: ${APPSEC_ENV:-production}
+  APPSEC_AUTO_MIGRATE: 'false'
+  APPSEC_DATABASE_URL_FILE: /run/secrets/database_url
+  PUBLIC_URL: ${PUBLIC_URL:?HTTPS public URL required}
+  OIDC_ISSUER: ${OIDC_ISSUER:?HTTPS issuer required}
+  OIDC_JWKS_URL: ${OIDC_JWKS_URL:?HTTPS JWKS URL required}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?Production client ID required}
+  APPSEC_INTEGRATIONS_FILE: /etc/appsec/integrations.json
+  APPSEC_SECRET_DIRECTORY: /run/appsec-secrets
+  APPSEC_POOL_SIZE: ${APPSEC_POOL_SIZE:-8}
+  APPSEC_JOB_TIMEOUT: ${APPSEC_JOB_TIMEOUT:-180}
+  APPSEC_ERROR_ENDPOINT: ${APPSEC_ERROR_ENDPOINT:-}
+  APPSEC_TRACE_ENDPOINT: ${APPSEC_TRACE_ENDPOINT:-}
+services:
+  migrate:
+    image: ${APPSEC_API_IMAGE:?Immutable release image required}
+    environment:
+      APPSEC_ENV: production
+      APPSEC_DATABASE_URL_FILE: /run/secrets/database_url
+    secrets:
+      - source: migration_database
+        target: database_url
+    command: [python, -m, appsec.manage, migrate]
+    profiles: [migration]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    deploy:
+      resources:
+        limits: {cpus: '1', memory: 512M}
+  api:
+    image: ${APPSEC_API_IMAGE:?Immutable release image required}
+    environment: *api-environment
+    secrets:
+      - source: runtime_database
+        target: database_url
+    volumes: ["${APPSEC_INTEGRATIONS_FILE:?Read-only registry required}:/etc/appsec/integrations.json:ro", "${APPSEC_SECRET_DIRECTORY:?Read-only secret projection required}:/run/appsec-secrets:ro"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    stop_grace_period: 40s
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: {cpus: '2', memory: 1G}
+  worker:
+    image: ${APPSEC_API_IMAGE:?Immutable release image required}
+    environment: *api-environment
+    command: [python, -m, appsec.posture_worker]
+    secrets:
+      - source: runtime_database
+        target: database_url
+    volumes: ["${APPSEC_INTEGRATIONS_FILE}:/etc/appsec/integrations.json:ro", "${APPSEC_SECRET_DIRECTORY}:/run/appsec-secrets:ro"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    stop_grace_period: 15s
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -m, appsec.manage, worker-health]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: {cpus: '1', memory: 512M}
+  web:
+    image: ${APPSEC_WEB_IMAGE:?Immutable release image required}
+    read_only: true
+    tmpfs: [/tmp, /var/cache/nginx]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    deploy:
+      resources:
+        limits: {cpus: '0.5', memory: 128M}
+  gateway:
+    image: ${APPSEC_GATEWAY_IMAGE:?Pinned OAuth2 Proxy image required}
+    user: "65532:65532"
+    command: [--config=/etc/oauth2-proxy.cfg]
+    volumes: ["${APPSEC_GATEWAY_CONFIG:?Production OIDC configuration required}:/etc/oauth2-proxy.cfg:ro"]
+    ports: ['127.0.0.1:4180:4180']
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    depends_on: [web]
+    deploy:
+      resources:
+        limits: {cpus: '0.5', memory: 256M}
+secrets:
+  runtime_database:
+    file: ${APPSEC_RUNTIME_DATABASE_FILE:?Runtime PostgreSQL DSN secret required}
+  migration_database:
+    file: ${APPSEC_MIGRATION_DATABASE_FILE:?Migration PostgreSQL DSN secret required}

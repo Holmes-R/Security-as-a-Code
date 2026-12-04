@@ -8,6 +8,7 @@ from .core import InputError, fields
 from .git_provider import configured
 from . import posture
 from .posture_store import save
+from .config import secret,current_settings
 
 router=APIRouter(prefix='/api/v1/repositories/{repo}/posture')
 
@@ -124,10 +125,10 @@ async def webhook_body(request: Request):return await request.body()
 
 @webhooks.post('/api/v1/integrations/{integration}/github/events')
 def github_delivery(integration: str,request: Request,raw: bytes=Depends(webhook_body),conn=Depends(db)):
-    registry=json.loads(Path(os.environ['APPSEC_INTEGRATIONS_FILE']).read_text())
+    registry=json.loads(Path(current_settings().integrations_file).read_text())
     spec=registry.get(integration)
     if not spec or spec['provider']!='github' or not spec.get('webhook_secret_env'):raise HTTPException(404,'webhook integration unavailable')
-    authenticate_delivery(raw,request.headers.get('x-hub-signature-256',''),os.environ.get(spec['webhook_secret_env'],''))
+    authenticate_delivery(raw,request.headers.get('x-hub-signature-256',''),secret(spec['webhook_secret_env']))
     event_id=request.headers.get('x-github-delivery','')
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',event_id):raise HTTPException(422,'invalid delivery identifier')
     try:payload=json.loads(raw)

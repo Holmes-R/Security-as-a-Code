@@ -22,6 +22,9 @@ test('register, ingest, investigate blocked evidence and enforce developer/appro
   expect((await page.request.post('/api/v1/ci/runs',{headers:{Authorization:'Bearer '+cred.token},data:run})).status()).toBe(200);
   await page.getByRole('button',{name:'Applications',exact:true}).click();
   await page.getByRole('button',{name:'View runs for web-demo'}).click();
+  await page.getByLabel('Gate filter').selectOption('allow');
+  await expect(page.getByText('No runs match this gate.')).toBeVisible();
+  await page.getByLabel('Gate filter').selectOption('block');
   await page.getByRole('button',{name:'web-blocked',exact:true}).click();
   await expect(page.getByText('Gate: BLOCK',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'semgrep.severity_threshold: FAIL'})).toBeVisible();

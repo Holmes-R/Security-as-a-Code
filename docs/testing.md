@@ -1,0 +1,38 @@
+# Milestone 5 verification
+
+Install the [local development dependencies](local-development.md). On Linux x86-64, run the following from the project root. The installer verifies upstream checksums. The database script starts a disposable PostgreSQL 16 Alpine container on a random loopback port and removes it on exit.
+
+```bash
+bash scripts/install-tools.sh
+export PATH="$PWD/.venv/bin:$PWD/.tools:$PATH"
+bash scripts/test-postgres.sh
+opa test appsec/policy.rego tests/policy_test.rego
+python -m compileall -q appsec tests scripts
+npm --prefix web run build
+docker compose --profile posture config --quiet
+bash scripts/local.sh demo
+```
+
+For quick local iteration use `python -m unittest discover -s tests -v`. Tests with missing binaries or database access skip. Use the disposable database command above for full coverage. Run lint with `ruff check appsec tests scripts --statistics` after installing Ruff.
+
+| Scenario | Automated evidence |
+|---|---|
+| Onboarding | PlatformTests creates an organization, registers an application and assigns a published policy to staging. Browser tests register an app and display persisted applications. |
+| Evaluation and violation | Synthetic clean, blocked, interrupted and wrong-commit cases run through the CLI. The browser uploads a v2 fixture twice and opens its stored evidence and next action. |
+| Exceptions | A separate reviewer approves a request. The API test exports the approval and ingests decisions before and exactly at expiry. |
+| Drift | The demo seed commits a passing setting followed by a regression. Playwright opens the resulting evidence. |
+| Remediation | The posture browser test reviews the diff, switches actors, merges locally and checks verification. Python tests cover stale and failed verification. |
+| Recovery | TestClient simulates a database outage. A worker interruption after writing tests rollback and idempotent retry. CLI tests cover missing OPA and disconnected replay. |
+
+The hosted fixture uses synthetic scanner summaries. For an offline Git-only demonstration run `PYTHONPATH=. .venv/bin/python scripts/demo-m4.py`.
+
+## Observed on 4 December 2026
+
+- All 38 Python tests passed with PostgreSQL 16 Alpine, OPA and Gitleaks available. There were zero skips. The first run of the added tests shared a mutable target fixture. Copying that target isolated later tests and the complete rerun passed.
+- All 10 Rego tests passed. Python byte compilation, Compose configuration and the TypeScript/Vite production build passed.
+- Both Chromium tests passed in 10.7 seconds on the fresh synthetic Compose demo. The first run exposed a missing default Keycloak client scope. The demo removed its volumes on exit.
+- Ruff reported 141 diagnostics across the Python tree. These include 57 function defaults, 38 import ordering issues and 11 unused imports. Lint remains open.
+
+## Milestone 6 follow-up
+
+The new operational tests and production release checks are described in [production-readiness.md](production-readiness.md). That report records the current environment's results separately from the successful Milestone 5 run above. Use `scripts/release-check.sh` on a disposable Docker-enabled CI host for the full database/browser/image checks, and `scripts/benchmark.py` for generated performance data.

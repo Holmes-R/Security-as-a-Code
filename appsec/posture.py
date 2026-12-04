@@ -2,6 +2,7 @@
 import ast
 import copy
 import difflib
+import time
 from datetime import timedelta
 from .adapters import django_source, envelope
 from .core import InputError, canonical, digest, target
@@ -25,7 +26,9 @@ def initial(application, environment, repository, policy, interval=3600):
 
 
 def audit(state, kind, at, **data):
-    state['timeline'].append({'sequence':len(state['timeline'])+1,'event':kind,'at':instant(at).isoformat(),**data})
+    sequence=state.get('timeline_sequence',state['timeline'][-1]['sequence'] if state['timeline'] else 0)+1
+    state['timeline_sequence']=sequence
+    state['timeline'].append({'sequence':sequence,'event':kind,'at':instant(at).isoformat(),**data})
 
 
 def effective(policy):
@@ -33,6 +36,7 @@ def effective(policy):
 
 
 def collect(provider, state, revision, at, policy=None):
+    started=time.perf_counter()
     policy=policy or state['policy']; t=target(state['repository'],revision)
     path=policy['controls'][CONTROL]['parameters']['settings_path']
     try:
@@ -44,7 +48,7 @@ def collect(provider, state, revision, at, policy=None):
         error='evidence collection failed; provider or collector unavailable'
     run=make_run(fingerprint([state['application'],state['environment'],revision,at,policy])[:32],effective(policy),t,{CONTROL:evidence},{'version':1,'exceptions':[]},at)
     decision=next(r for r in run['decision']['results'] if r['control_id']==CONTROL)
-    return {'application':state['application'],'environment':state['environment'],'control':CONTROL,'scope':'committed-tree','repository':state['repository'],'revision':revision,'policy_version':fingerprint(policy),'collector':evidence['scanner'],'run':run,'decision':decision['decision'],'collection_error':error}
+    return {'duration_seconds':time.perf_counter()-started,'application':state['application'],'environment':state['environment'],'control':CONTROL,'scope':'committed-tree','repository':state['repository'],'revision':revision,'policy_version':fingerprint(policy),'collector':evidence['scanner'],'run':run,'decision':decision['decision'],'collection_error':error}
 
 
 def classify(old, new):
@@ -62,7 +66,7 @@ def classify(old, new):
 
 
 def record(state, event_id, observation, at):
-    h=fingerprint(observation)
+    h=fingerprint({k:v for k,v in observation.items() if k!='duration_seconds'})
     if event_id in state['events']:
         if state['events'][event_id]!=h:raise InputError('event: conflicting delivery')
         return
@@ -131,7 +135,7 @@ def plan(state, provider, finding_id, actor, at):
         updated,diff=patch_hsts(source,path,params['min_seconds'],state,base)
     except InputError as exc:
         audit(state,'manual_action',at,finding=finding_id,reason=str(exc));return {'status':'manual','reason':str(exc)}
-    content={'version':1,'repository':state['repository'],'application':state['application'],'environment':state['environment'],'file':path,'base_commit':base,'policy_version':fingerprint(state['policy']),'policy':copy.deepcopy(state['policy']),'control':CONTROL,'scope':'committed-tree','collector':django_source(source,path,target(state['repository'],base))['scanner'],'finding':finding_id,'before_sha256':digest(source.encode()),'after_sha256':digest(updated.encode()),'diff':diff,'expected':{'decision':'pass','minimum_seconds':params['min_seconds']}}
+    content={'version':1,'integration_version':getattr(provider,'configuration_digest',state.get('integration_version','legacy')),'repository':state['repository'],'application':state['application'],'environment':state['environment'],'file':path,'base_commit':base,'policy_version':fingerprint(state['policy']),'policy':copy.deepcopy(state['policy']),'control':CONTROL,'scope':'committed-tree','collector':django_source(source,path,target(state['repository'],base))['scanner'],'finding':finding_id,'before_sha256':digest(source.encode()),'after_sha256':digest(updated.encode()),'diff':diff,'expected':{'decision':'pass','minimum_seconds':params['min_seconds']}}
     pid=fingerprint(content)
     if pid not in state['plans']:
         for old in state['plans'].values():
@@ -162,7 +166,7 @@ def publish(state, provider, pid, at, permission):
     c=p['content']
     if a['digest']!=pid or fingerprint(c)!=pid:
         p['status']='stale';audit(state,'plan_stale',at,plan=pid,reason='digest changed');return p
-    if provider.head()!=c['base_commit'] or fingerprint(state['policy'])!=c['policy_version']:
+    if getattr(provider,'configuration_digest',state.get('integration_version','legacy'))!=c.get('integration_version','legacy') or provider.head()!=c['base_commit'] or fingerprint(state['policy'])!=c['policy_version']:
         p['status']='stale';audit(state,'plan_stale',at,plan=pid);return p
     source=provider.read(c['base_commit'],c['file'])
     updated,diff=patch_hsts(source,c['file'],c['expected']['minimum_seconds'],state,c['base_commit'])

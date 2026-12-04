@@ -10,12 +10,19 @@ import uuid
 from contextlib import asynccontextmanager
 
 import jwt
-from fastapi import FastAPI, Depends, HTTPException, Request
+from psycopg import OperationalError, errors
+from fastapi import FastAPI, Query, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 
 from .core import InputError, canonical, fields, target
-from .history import connect, migrate, ingest
+from .history import ingest
+from .database import connection as connect, close_pools, PoolTimeout
+from .config import Settings, current_settings, activate
+from . import iam
+from .audit import record as audit_event
+from .telemetry import correlation_id, emit, metric, ErrorTracker, trace_id, span
+import time
 from .milestone2 import check_policy, exceptions, make_run, replay
 
 log = logging.getLogger('appsec.api')
@@ -25,22 +32,33 @@ log.propagate = False
 
 
 def db():
-    with connect(os.environ['APPSEC_DATABASE_URL']) as conn:
+    with connect(current_settings().database_url) as conn:
         yield conn
 
 
 def hosted_migrate(conn):
-    migrate(conn)
-    with conn.transaction():
-        conn.execute('SELECT pg_advisory_xact_lock(7823452)')
-        conn.execute((Path(__file__).parent/'migrations/002_hosted.sql').read_text())
-        conn.execute((Path(__file__).parent/'migrations/003_posture.sql').read_text())
+    from .migrations import upgrade
+    upgrade(conn)
 
 
 @asynccontextmanager
 async def lifespan(app):
-    with connect(os.environ['APPSEC_DATABASE_URL']) as conn: hosted_migrate(conn)
-    yield
+    from .migrations import verify
+    try:
+        cfg=Settings.from_env().validate_startup()
+        with connect(cfg.database_url) as conn:
+            if cfg.auto_migrate:hosted_migrate(conn)
+            else:verify(conn)
+        with connect(cfg.database_url) as conn:audit_event(conn,None,'service:api','configuration.loaded',hashlib.sha256(repr(cfg).encode()).hexdigest())
+    except Exception as exc:
+        ErrorTracker().capture(exc,'startup')
+        close_pools()
+        raise RuntimeError('startup validation or database initialization failed; check deployment configuration') from None
+    previous=activate(cfg)
+    app.state.settings=cfg
+    emit('startup',component='api')
+    try:yield
+    finally:close_pools();activate(previous);emit('shutdown',component='api')
 
 
 app = FastAPI(title='Security-as-Code', version='3', lifespan=lifespan)
@@ -48,23 +66,37 @@ app = FastAPI(title='Security-as-Code', version='3', lifespan=lifespan)
 
 @app.middleware('http')
 async def safe_logging(request, call_next):
-    # Never log URL parameters, request bodies, headers, native tool output or exception text.
-    request_id = str(uuid.uuid4())
-    if request.method in ('POST','PUT','PATCH','DELETE'):
-        origin=request.headers.get('origin')
-        if origin and origin != os.environ.get('PUBLIC_URL','http://localhost:4180'):
-            return JSONResponse({'detail':'origin not allowed'},status_code=403)
-        if len(await request.body()) > 2 * 1024 * 1024:
-            return JSONResponse({'detail':'payload too large'},status_code=413)
+    request_id=str(uuid.uuid4());context_token=correlation_id.set(request_id)
+    parent=request.headers.get('traceparent','')
+    match=re.fullmatch(r'00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}',parent)
+    trace_context=trace_id.set(match.group(1) if match and int(match.group(1),16) and int(match.group(2),16) else uuid.uuid4().hex)
+    started=time.perf_counter();cfg=current_settings()
     try:
-        response = await call_next(request)
-    except Exception:
-        response = JSONResponse({'detail':'internal operation failed','request_id':request_id},status_code=500)
-    log.info(json.dumps({'event':'request','request_id':request_id,'method':request.method,'status':response.status_code}))
-    response.headers['X-Request-ID'] = request_id
-    response.headers['Cache-Control'] = 'no-store'
-    response.headers['X-Content-Type-Options'] = 'nosniff'
-    return response
+        origin=request.headers.get('origin')
+        if request.method in ('POST','PUT','PATCH','DELETE') and origin and origin!=cfg.public_url:
+            response=JSONResponse({'detail':'origin not allowed'},status_code=403)
+        elif request.method in ('POST','PUT','PATCH','DELETE') and len(await request.body())>2*1024*1024:
+            response=JSONResponse({'detail':'payload too large'},status_code=413)
+        else:
+            try:response=await call_next(request)
+            except (OperationalError,PoolTimeout):response=JSONResponse({'detail':'database unavailable, retry shortly'},status_code=503)
+            except errors.UniqueViolation:response=JSONResponse({'detail':'record already exists'},status_code=409)
+            except Exception as exc:
+                ErrorTracker(cfg.error_endpoint).capture(exc,'api')
+                response=JSONResponse({'detail':'internal operation failed','request_id':request_id},status_code=500)
+        route_name=getattr(request.scope.get('route'),'path','unmatched')
+        elapsed=time.perf_counter()-started
+        method=request.method if request.method in {'GET','POST','PUT','PATCH','DELETE','OPTIONS','HEAD'} else 'OTHER'
+        metric('appsec_http_requests_total',route=route_name,method=method,status=response.status_code)
+        metric('appsec_http_seconds_sum',elapsed,route=route_name)
+        metric('appsec_http_seconds_count',route=route_name)
+        emit('request',route=route_name,method=method,status=response.status_code,duration_seconds=elapsed)
+        response.headers['X-Request-ID']=request_id
+        response.headers['X-Trace-ID']=trace_id.get()
+        response.headers['Cache-Control']='no-store'
+        response.headers['X-Content-Type-Options']='nosniff'
+        return response
+    finally:correlation_id.reset(context_token);trace_id.reset(trace_context)
 
 
 @app.exception_handler(InputError)
@@ -81,19 +113,19 @@ def subject(request: Request):
     token = request.headers.get('x-forwarded-access-token','')
     if not token: raise HTTPException(401,'sign in required')
     try:
-        if _jwks is None: _jwks = jwt.PyJWKClient(os.environ['OIDC_JWKS_URL'])
-        claims = jwt.decode(token,_jwks.get_signing_key_from_jwt(token).key,algorithms=['RS256'],issuer=os.environ['OIDC_ISSUER'],options={'require':['exp','iat','sub','iss'],'verify_aud':False})
+        if _jwks is None: _jwks = jwt.PyJWKClient(current_settings().oidc_jwks_url)
+        claims = jwt.decode(token,_jwks.get_signing_key_from_jwt(token).key,algorithms=['RS256'],issuer=current_settings().oidc_issuer,options={'require':['exp','iat','sub','iss'],'verify_aud':False})
         # Keycloak authorized party must be this application's OIDC client.
-        if claims.get('azp') != os.environ['OIDC_CLIENT_ID']: raise ValueError()
+        if claims.get('azp') != current_settings().oidc_client_id: raise ValueError()
         return claims['sub']
     except Exception: raise HTTPException(401,'invalid identity') from None
 
 
 def access(conn, user, org, permission='read'):
     row = conn.execute('SELECT role FROM memberships WHERE org_id=%s AND subject=%s',(org,user)).fetchone()
-    permitted = {'read':{'developer','manager','approver','admin'},'manage':{'manager','admin'},'approve':{'approver','admin'}}
-    if not row or row[0] not in permitted[permission]: raise HTTPException(403,'organization permission required')
-    return row[0]
+    if row and iam.allowed(row[0],permission):return row[0]
+    if iam.platform_admin(conn,user):return 'platform_admin'
+    raise HTTPException(403,'organization permission required')
 
 
 def repository(conn, user, repo, permission='read'):
@@ -109,7 +141,7 @@ def identifier(value):
 
 
 @app.get('/health/live')
-def live(): return {'status':'ok'}
+async def live(): return {'status':'ok'}
 
 
 @app.get('/health/ready')
@@ -120,14 +152,16 @@ def ready(conn=Depends(db)):
 @app.get('/api/v1/me')
 def me(user=Depends(subject),conn=Depends(db)):
     rows=conn.execute('SELECT o.id,o.name,m.role FROM memberships m JOIN organizations o ON o.id=m.org_id WHERE subject=%s ORDER BY o.name',(user,)).fetchall()
+    if iam.platform_admin(conn,user):
+        rows=conn.execute("SELECT id,name,'platform_admin' FROM organizations ORDER BY name").fetchall()
     return {'subject':user,'organizations':[{'id':str(r[0]),'name':r[1],'role':r[2]} for r in rows]}
 
 
 @app.get('/api/v1/orgs/{org}/applications')
-def applications(org: str,user=Depends(subject),conn=Depends(db)):
+def applications(org: str,user=Depends(subject),conn=Depends(db),offset: int=Query(0,ge=0,le=10000),limit: int=Query(200,ge=1,le=200)):
     org=identifier(org);access(conn,user,org)
-    rows=conn.execute('SELECT a.id,a.name,r.id,r.identity FROM applications a LEFT JOIN repositories r ON r.app_id=a.id WHERE a.org_id=%s ORDER BY a.name',(org,)).fetchall()
-    return [{'id':str(r[0]),'name':r[1],'repository_id':str(r[2]) if r[2] else None,'repository':r[3]} for r in rows]
+    rows=conn.execute('SELECT a.id,a.name,r.id,r.identity,(SELECT count(*) FROM hosted_runs h WHERE h.repo_id=r.id) FROM applications a LEFT JOIN repositories r ON r.app_id=a.id WHERE a.org_id=%s ORDER BY a.name,a.id LIMIT %s OFFSET %s',(org,limit,offset)).fetchall()
+    return [{'id':str(r[0]),'name':r[1],'repository_id':str(r[2]) if r[2] else None,'repository':r[3],'run_count':r[4]} for r in rows]
 
 
 @app.post('/api/v1/orgs/{org}/applications',status_code=201)
@@ -139,21 +173,24 @@ def register(org: str,body: dict,user=Depends(subject),conn=Depends(db)):
     if conn.execute('SELECT 1 FROM repositories WHERE identity=%s',(body['repository'],)).fetchone(): raise HTTPException(409,'repository already registered')
     conn.execute('INSERT INTO applications VALUES (%s,%s,%s)',(aid,org,body['name']))
     conn.execute('INSERT INTO repositories VALUES (%s,%s,%s)',(rid,aid,body['repository']))
+    audit_event(conn,org,user,'application.created',aid)
     return {'id':aid,'repository_id':rid}
 
 
 @app.post('/api/v1/repositories/{repo}/credentials',status_code=201)
 def credential(repo: str,user=Depends(subject),conn=Depends(db)):
-    repo=identifier(repo);repository(conn,user,repo,'manage')
+    repo=identifier(repo);org,_=repository(conn,user,repo,'manage')
     cid=str(uuid.uuid4()); token=secrets.token_urlsafe(48)
     conn.execute('INSERT INTO ci_credentials(id,repo_id,token_hash) VALUES (%s,%s,%s)',(cid,repo,hashlib.sha256(token.encode()).hexdigest()))
+    audit_event(conn,org,user,'service_identity.created',cid)
     return {'id':cid,'token':token,'note':'shown once; revoke old credential after updating CI'}
 
 
 @app.delete('/api/v1/repositories/{repo}/credentials/{credential_id}')
 def revoke(repo: str,credential_id: str,user=Depends(subject),conn=Depends(db)):
-    repo=identifier(repo);repository(conn,user,repo,'manage')
+    repo=identifier(repo);org,_=repository(conn,user,repo,'manage')
     conn.execute('UPDATE ci_credentials SET revoked_at=COALESCE(revoked_at,now()) WHERE id=%s AND repo_id=%s',(identifier(credential_id),repo))
+    audit_event(conn,org,user,'service_identity.revoked',credential_id)
     return {'revoked':True}
 
 
@@ -183,9 +220,11 @@ def upload(body: dict,request: Request,conn=Depends(db)):
     if not auth.startswith('Bearer '): raise HTTPException(401,'CI credential required')
     hashed=hashlib.sha256(auth[7:].encode()).hexdigest()
     # Serialize uploads and revocation using the credential row lock.
-    row=conn.execute('SELECT c.repo_id,r.identity FROM ci_credentials c JOIN repositories r ON r.id=c.repo_id WHERE token_hash=%s AND revoked_at IS NULL FOR UPDATE OF c',(hashed,)).fetchone()
+    row=conn.execute('SELECT c.repo_id,r.identity,c.id,a.org_id FROM ci_credentials c JOIN repositories r ON r.id=c.repo_id JOIN applications a ON a.id=r.app_id WHERE token_hash=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE OF c',(hashed,)).fetchone()
     if not row: raise HTTPException(401,'invalid or revoked CI credential')
-    try: validate_run(body)
+    started=time.perf_counter()
+    try:
+        with span('ci_evaluation',current_settings().trace_endpoint):validate_run(body)
     except (KeyError,TypeError,ValueError,RecursionError): raise HTTPException(422,'invalid run contract') from None
     if body['target']['repository']!=row[1] or any(e is not None and e['repository']!=row[1] for e in body['evidence'].values()): raise HTTPException(403,'credential repository mismatch')
     # Every uploaded approval must have been approved for this registered repository.
@@ -193,19 +232,30 @@ def upload(body: dict,request: Request,conn=Depends(db)):
     for approval in body['exceptions']['exceptions']:
         known=conn.execute("SELECT 1 FROM exception_reviews WHERE repo_id=%s AND status='approved' AND body=%s",(row[0],Jsonb(approval))).fetchone()
         if not known: raise HTTPException(403,'unrecognized approval snapshot')
+    for name,value in [('appsec_ci_validation_seconds_sum',time.perf_counter()-started),('appsec_ci_validation_seconds_count',1)]:
+        conn.execute('INSERT INTO operation_counters VALUES (%s,%s) ON CONFLICT (name) DO UPDATE SET value=operation_counters.value+EXCLUDED.value',(name,value))
     rid=str(row[0]);external=body['run_id'];internal=str(uuid.uuid5(uuid.NAMESPACE_URL,rid+':'+external))
+    audit_event(conn,row[3],'service:'+str(row[2]),'evaluation.started',internal)
     saved=dict(body,run_id=internal)
     try: ingest(conn,saved)
     except InputError: raise HTTPException(409,'run ID conflicts with stored content') from None
     conn.execute('INSERT INTO hosted_runs VALUES (%s,%s,%s) ON CONFLICT DO NOTHING',(rid,external,internal))
+    audit_event(conn,row[3],'service:'+str(row[2]),'evaluation.completed',internal,gate=body['decision']['gate'],version=body['version'])
     return {'repository_id':rid,'run_id':external,'gate':body['decision']['gate']}
 
 
 @app.get('/api/v1/repositories/{repo}/runs')
-def runs(repo: str,user=Depends(subject),conn=Depends(db)):
-    repo=identifier(repo);repository(conn,user,repo)
-    rows=conn.execute("SELECT h.external_id,s.body->'target'->>'commit',s.body->'decision'->>'gate',s.body->>'evaluated_at' FROM hosted_runs h JOIN appsec_runs s ON s.id=h.history_id WHERE repo_id=%s ORDER BY s.body->>'evaluated_at' DESC LIMIT 200",(repo,)).fetchall()
-    return [{'run_id':r[0],'commit':r[1],'gate':r[2],'evaluated_at':r[3]} for r in rows]
+def runs(repo: str, user=Depends(subject), conn=Depends(db),
+         offset: int = Query(0, ge=0, le=10000), limit: int = Query(200, ge=1, le=200),
+         gate: str | None = Query(None, pattern="^(allow|block)$")):
+    repo = identifier(repo)
+    repository(conn, user, repo)
+    rows = conn.execute("""
+        SELECT external_id,commit_sha,gate,evaluated_at::text
+        FROM hosted_run_summaries WHERE repo_id=%s AND (%s::text IS NULL OR gate=%s)
+        ORDER BY evaluated_at DESC,external_id LIMIT %s OFFSET %s
+    """,(repo,gate,gate,limit,offset)).fetchall()
+    return [dict(run_id=r[0], commit=r[1], gate=r[2], evaluated_at=r[3]) for r in rows]
 
 
 @app.get('/api/v1/repositories/{repo}/runs/{run_id}')
@@ -218,39 +268,42 @@ def detail(repo: str,run_id: str,user=Depends(subject),conn=Depends(db)):
 
 
 @app.get('/api/v1/orgs/{org}/policies')
-def policies(org: str,user=Depends(subject),conn=Depends(db)):
+def policies(org: str,user=Depends(subject),conn=Depends(db),offset: int=Query(0,ge=0,le=10000),limit: int=Query(200,ge=1,le=200)):
     org=identifier(org);access(conn,user,org)
-    return [{'id':str(r[0]),'policy':r[1],'created_at':r[2].isoformat()} for r in conn.execute('SELECT id,body,created_at FROM hosted_policies WHERE org_id=%s ORDER BY created_at DESC',(org,)).fetchall()]
+    return [{'id':str(r[0]),'policy':r[1],'created_at':r[2].isoformat()} for r in conn.execute('SELECT id,body,created_at FROM hosted_policies WHERE org_id=%s ORDER BY created_at DESC,id LIMIT %s OFFSET %s',(org,limit,offset)).fetchall()]
 
 
 @app.post('/api/v1/orgs/{org}/policies',status_code=201)
 def policy_update(org: str,body: dict,user=Depends(subject),conn=Depends(db)):
     org=identifier(org);access(conn,user,org,'manage');check_policy(body)
+    previous=conn.execute("SELECT id FROM hosted_policies WHERE org_id=%s AND body->>'application'=%s LIMIT 1",(org,body['application'])).fetchone()
     pid=str(uuid.uuid4());conn.execute('INSERT INTO hosted_policies(id,org_id,created_by,body) VALUES (%s,%s,%s,%s)',(pid,org,user,Jsonb(body)))
+    audit_event(conn,org,user,'policy.modified' if previous else 'policy.created',pid,version=body['version'])
     return {'id':pid}
 
 
 @app.get('/api/v1/repositories/{repo}/exceptions')
-def reviews(repo: str,user=Depends(subject),conn=Depends(db)):
+def reviews(repo: str,user=Depends(subject),conn=Depends(db),offset: int=Query(0,ge=0,le=10000),limit: int=Query(200,ge=1,le=200)):
     repo=identifier(repo);repository(conn,user,repo)
-    return [{'id':str(r[0]),'exception':r[1],'status':r[2],'requested_by':r[3],'reviewed_by':r[4]} for r in conn.execute('SELECT id,body,status,requested_by,reviewed_by FROM exception_reviews WHERE repo_id=%s ORDER BY id',(repo,)).fetchall()]
+    return [{'id':str(r[0]),'exception':r[1],'status':r[2],'requested_by':r[3],'reviewed_by':r[4]} for r in conn.execute('SELECT id,body,status,requested_by,reviewed_by FROM exception_reviews WHERE repo_id=%s ORDER BY id LIMIT %s OFFSET %s',(repo,limit,offset)).fetchall()]
 
 
 @app.post('/api/v1/repositories/{repo}/exceptions',status_code=201)
 def request_exception(repo: str,body: dict,user=Depends(subject),conn=Depends(db)):
-    repo=identifier(repo);org,identity=repository(conn,user,repo)
+    repo=identifier(repo);org,identity=repository(conn,user,repo,'request')
     # Approver is generated on approval; a requester cannot claim someone else's approval.
     fields(body,['id','control','scope','owner','reason','expires_at'],'exception')
     snapshot=dict(body,repository=identity,approver='pending')
     exceptions({'version':1,'exceptions':[snapshot]})
     eid=str(uuid.uuid4())
     conn.execute("INSERT INTO exception_reviews(id,repo_id,requested_by,body,status) VALUES (%s,%s,%s,%s,'pending')",(eid,repo,user,Jsonb(snapshot)))
+    audit_event(conn,org,user,'exception.requested',eid,control=body['control'])
     return {'id':eid}
 
 
 @app.post('/api/v1/repositories/{repo}/exceptions/{review}/review')
 def review_exception(repo: str,review: str,body: dict,user=Depends(subject),conn=Depends(db)):
-    repo=identifier(repo);repository(conn,user,repo,'approve');fields(body,['approve'],'review')
+    repo=identifier(repo);org,_=repository(conn,user,repo,'approve');fields(body,['approve'],'review')
     if type(body['approve']) is not bool: raise HTTPException(422,'approve must be boolean')
     row=conn.execute('SELECT requested_by,body,status FROM exception_reviews WHERE id=%s AND repo_id=%s FOR UPDATE',(identifier(review),repo)).fetchone()
     if not row: raise HTTPException(404,'exception unavailable')
@@ -258,6 +311,7 @@ def review_exception(repo: str,review: str,body: dict,user=Depends(subject),conn
     if row[2]!='pending': raise HTTPException(409,'already reviewed')
     snapshot=dict(row[1],approver=user)
     conn.execute('UPDATE exception_reviews SET status=%s,reviewed_by=%s,reviewed_at=now(),body=%s WHERE id=%s',('approved' if body['approve'] else 'rejected',user,Jsonb(snapshot),review))
+    audit_event(conn,org,user,'exception.approved' if body['approve'] else 'exception.rejected',review)
     return {'reviewed':True}
 
 
@@ -290,40 +344,50 @@ async def bad_request(request, exc):
 @app.post('/api/v1/repositories/{repo}/credentials/{credential_id}/rotate',status_code=201)
 def rotate(repo: str,credential_id: str,user=Depends(subject),conn=Depends(db)):
     repo=identifier(repo);repository(conn,user,repo,'manage')
-    row=conn.execute('SELECT id FROM ci_credentials WHERE id=%s AND repo_id=%s AND revoked_at IS NULL FOR UPDATE',(identifier(credential_id),repo)).fetchone()
+    row=conn.execute('SELECT id,name,expires_at FROM ci_credentials WHERE id=%s AND repo_id=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE',(identifier(credential_id),repo)).fetchone()
     if not row: raise HTTPException(404,'active credential unavailable')
     conn.execute('UPDATE ci_credentials SET revoked_at=now() WHERE id=%s',(credential_id,))
-    return credential(repo,user,conn)
+    org,_=repository(conn,user,repo,'manage')
+    audit_event(conn,org,user,'service_identity.rotated',credential_id)
+    created=credential(repo,user,conn)
+    conn.execute('UPDATE ci_credentials SET name=%s,expires_at=%s WHERE id=%s',(row[1],row[2],created['id']))
+    return created
 
 
 @app.post('/api/v1/organizations',status_code=201)
 def organization_create(body: dict,user=Depends(subject),conn=Depends(db)):
     fields(body,['name'],'organization')
     if type(body['name']) is not str or not re.fullmatch(r'[A-Za-z0-9_. -]{1,100}',body['name']): raise HTTPException(422,'invalid organization name')
+    if current_settings().environment in ('staging','production') and not iam.platform_admin(conn,user):raise HTTPException(403,'platform administrator required')
     oid=str(uuid.uuid4())
     conn.execute('INSERT INTO organizations VALUES (%s,%s)',(oid,body['name']))
     conn.execute("INSERT INTO memberships VALUES (%s,%s,'admin')",(oid,user))
+    audit_event(conn,oid,user,'organization.created',oid)
     return {'id':oid}
 
 
 @app.get('/api/v1/orgs/{org}/memberships')
 def memberships(org: str,user=Depends(subject),conn=Depends(db)):
     org=identifier(org);role=access(conn,user,org)
-    if role!='admin': raise HTTPException(403,'administrator required')
+    if not iam.allowed(role,'members'): raise HTTPException(403,'administrator required')
     return [{'subject':r[0],'role':r[1]} for r in conn.execute('SELECT subject,role FROM memberships WHERE org_id=%s',(org,)).fetchall()]
 
 
 @app.put('/api/v1/orgs/{org}/memberships')
 def membership_update(org: str,body: dict,user=Depends(subject),conn=Depends(db)):
     org=identifier(org);role=access(conn,user,org)
-    if role!='admin': raise HTTPException(403,'administrator required')
+    if not iam.allowed(role,'members'): raise HTTPException(403,'administrator required')
     fields(body,['subject','role'],'membership')
-    if type(body['subject']) is not str or not re.fullmatch(r'[A-Za-z0-9_.:@|-]{1,200}',body['subject']) or body['role'] not in ('developer','manager','approver','admin'): raise HTTPException(422,'invalid membership')
+    if type(body['subject']) is not str or not re.fullmatch(r'[A-Za-z0-9_.:@|-]{1,200}',body['subject']) or body['role'] not in iam.ORG_ROLES: raise HTTPException(422,'invalid membership')
     if body['subject']==user: raise HTTPException(409,'cannot change your own administrator membership')
     conn.execute('INSERT INTO memberships VALUES (%s,%s,%s) ON CONFLICT (org_id,subject) DO UPDATE SET role=EXCLUDED.role',(org,body['subject'],body['role']))
+    audit_event(conn,org,user,'membership.changed',body['subject'],role=body['role'])
     return {'updated':True}
 
 # Imported last so the router reuses the same identity/resource dependencies.
 from .posture_api import router as posture_router, webhooks as posture_webhooks
 app.include_router(posture_router)
 app.include_router(posture_webhooks)
+
+from .operations_api import router as operations_router
+app.include_router(operations_router)

@@ -19,6 +19,7 @@
       ],
       "protocol": "openid-connect",
       "defaultClientScopes": [
+        "basic",
         "email",
         "profile"
       ]

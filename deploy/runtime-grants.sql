@@ -1,0 +1,9 @@
+-- Run with the schema owner after migrations. Provision appsec_runtime as a LOGIN separately via your secret manager.
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO appsec_runtime;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO appsec_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO appsec_runtime;
+GRANT INSERT ON organizations,memberships,applications,repositories,ci_credentials,hosted_runs,hosted_policies,exception_reviews,appsec_policies,appsec_evidence,appsec_runs,appsec_results,appsec_gates,posture_schedules,posture_observations,posture_timeline,posture_deliveries,audit_events,reliable_jobs,worker_heartbeats,hosted_run_summaries,operation_counters TO appsec_runtime;
+GRANT UPDATE ON memberships,ci_credentials,exception_reviews,posture_schedules,reliable_jobs,worker_heartbeats,operation_counters TO appsec_runtime;
+GRANT DELETE ON reliable_jobs,posture_deliveries,worker_heartbeats TO appsec_runtime;
+-- No CREATE, TRUNCATE, migration-checksum writes, platform-admin grants, or immutable history/audit updates/deletes.

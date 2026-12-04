@@ -12,6 +12,8 @@ import urllib.request
 import urllib.error
 
 from .core import InputError, digest
+from .config import secret,current_settings
+from .telemetry import outbound_headers
 
 
 def sha(value):
@@ -101,8 +103,8 @@ class GitHub:
 
     def request(self,method,path,body=None,missing=False):
         url='https://api.github.com/repos/'+self.repository+path
-        token=os.environ[self.token_env]
-        req=urllib.request.Request(url,method=method,data=json.dumps(body).encode() if body is not None else None,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'})
+        token=secret(self.token_env)
+        req=urllib.request.Request(url,method=method,data=json.dumps(body).encode() if body is not None else None,headers={**outbound_headers(),'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'})
         try:
             with urllib.request.urlopen(req,timeout=30) as r:return json.load(r)
         except urllib.error.HTTPError as exc:
@@ -164,9 +166,13 @@ class GitHub:
 
 
 def configured(name,repository):
-    registry=json.loads(Path(os.environ['APPSEC_INTEGRATIONS_FILE']).read_text())
+    registry=json.loads(Path(current_settings().integrations_file).read_text())
     spec=registry[name]
     if spec['repository']!=repository:raise InputError('integration repository mismatch')
-    if spec['provider']=='local':return LocalGit(spec['path'],spec.get('branch','main'))
-    if spec['provider']=='github':return GitHub(repository,spec['token_env'],spec.get('branch','main'))
-    raise InputError('integration provider unsupported')
+    if spec['provider']=='local':
+        if current_settings().environment in ('staging','production'):raise InputError('local provider disabled outside development')
+        provider=LocalGit(spec['path'],spec.get('branch','main'))
+    elif spec['provider']=='github':provider=GitHub(repository,spec['token_env'],spec.get('branch','main'))
+    else:raise InputError('integration provider unsupported')
+    provider.configuration_digest=digest(json.dumps(spec,sort_keys=True).encode())
+    return provider

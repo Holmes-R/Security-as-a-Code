@@ -74,7 +74,8 @@ class CoreTests(unittest.TestCase):
                 return subprocess.CompletedProcess(argv, 0, b'8.24.2\n', b'')
             tree = Path(argv[2])
             self.assertEqual((tree / 'file.txt').read_text(), 'committed content')
-            self.assertEqual(argv[argv.index('--report-path') + 1], '/dev/stdout')
+            self.assertTrue(argv[argv.index('--report-path') + 1].startswith('/proc/self/fd/'))
+            self.assertEqual(len(kw['pass_fds']), 1)
             report = json.dumps([{'File':str(tree / synthetic), 'StartLine':1,'EndLine':1,'Secret':synthetic,'Match':synthetic,'Line':synthetic}]).encode()
             return subprocess.CompletedProcess(argv, 42, report, synthetic.encode())
         with patch('subprocess.run', side_effect=fake_run):

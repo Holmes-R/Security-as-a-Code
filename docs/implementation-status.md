@@ -1,0 +1,30 @@
+# Milestone 5 implementation inventory
+
+Reviewed 4 December 2026. Each classification covers the local M1–M4 contract described in the evidence column. Live provider checks are tracked separately in [known limitations](known-limitations.md).
+
+| Module | Status | Evidence |
+|---|---|---|
+| 1. YAML policy configuration | Complete and verified | `appsec.yaml`, `core.policy` and the CLI tests exercise the v1 document. |
+| 2. Schema validation | Complete and verified | `test_policy_validation_paths` and `test_resolution` exercise invalid fields, versions and threshold changes. |
+| 3. Policy resolution | Complete and verified | `milestone2.resolve` merges baseline and repository settings with source attribution. Tests cover weakening and stricter overrides. |
+| 4. Evidence management | Complete and verified | Synthetic and real-tool fixture tests check sanitized export, incomplete evidence and replay. Semgrep report parsing uses fixtures. |
+| 5. OPA/Rego evaluation | Complete and verified | Ten Rego cases and Python CLI integration cover v1. Multi-control v2 uses Python. |
+| 6. CLI | Complete and verified | Fresh/replay equivalence, unavailable evaluator and disconnected v2 replay tests pass. |
+| 7. CI/CD integration | Implemented but unverified | `.github/workflows/appsec.yml` invokes v1 audit. Live GitHub job and required-check configuration remain external. |
+| 8. PostgreSQL persistence | Complete and verified | Disposable PostgreSQL 16 ran migrations 001–003, repeated ingestion, conflicting IDs and immutable history tests. |
+| 9. Organization management | Complete and verified | `PlatformTests` creates organizations, memberships, applications and repositories through the API. |
+| 10. Authentication and authorization | Complete and verified | Chromium signed in through Keycloak and the gateway. Role matrix and cross-organization tests exercise API access. |
+| 11. Backend APIs | Complete and verified | Hosted tests exercise registration, uploads, readback, filtering, approval and recovery. |
+| 12. Frontend dashboard | Complete and verified | TypeScript and Vite built successfully. Both Playwright flows passed against Compose, including filtering, evidence navigation, review and closure. |
+| 13. Exception management | Complete and verified | `test_approval_snapshot_and_expiry` verifies the exported approval, allowed run and blocked run at expiry. |
+| 14. Drift detection | Complete and verified | `test_posture.py` differentiates configuration changes, policy changes, missing evidence and ambiguous causes. |
+| 15. Remediation planning | Complete and verified | Local Git tests cover exact diffs, unsupported assignments, superseded plans and changed revisions. |
+| 16. Approval workflows | Complete and verified | Tests cover digest validation, role checks, declined plans and revoked reviewer permissions. |
+| 17. Verification workflows | Complete and verified | Local Git tests require fresh merged-revision evidence and retain open findings after failed verification. |
+| 18. Background jobs | Complete and verified | `test_schedule_rollback_and_retry` interrupts a write, verifies transaction rollback and retries twice with one persisted observation. |
+
+## Integration changes
+
+Run history now uses timestamp ordering and a stable ID tiebreaker, server-side gate filtering and pagination. Application counts come from hosted runs. Dashboard responses are keyed to the active view. Posture findings open their original run and verification evidence. The worker isolates schedule failures and retries after rollback. Database outages surface as HTTP 503, while liveness remains independent of storage.
+
+The initial browser run failed at identity lookup. Adding the Keycloak basic client scope to the local realm restored subject claims. Both workflows then passed on a fresh realm.

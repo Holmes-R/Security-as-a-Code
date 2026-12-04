@@ -1,4 +1,17 @@
-# Security-as-Code — Milestone 1
+# Security-as-Code
+
+Evaluate a commit locally, publish sanitized decisions, review exceptions and verify approved Django configuration changes. The hosted dashboard reads PostgreSQL history through FastAPI.
+
+Run `bash scripts/local.sh` with Docker Compose and curl to start the development stack. Open http://localhost:4180 and sign in as `admin` with the local-only password `local-admin`.
+
+Run `bash scripts/local.sh demo` for a separate disposable browser demonstration with both ports free. Install the [demo dependencies](docs/local-development.md) first.
+
+- [Architecture and data flow](docs/architecture.md)
+- [Module status and evidence](docs/implementation-status.md)
+- [Test commands](docs/testing.md)
+- [Open limitations](docs/known-limitations.md)
+
+## Version 1 CLI
 
 `appsec` evaluates one mandatory control, `secrets.no_findings`, against an exact Git commit. Its claim is:
 
@@ -90,3 +103,5 @@ Milestone 2 adds organization inheritance, multiple controls, trusted exceptions
 Milestone 3 adds a local multi-tenant dashboard/API with Keycloak sign-in, scoped CI uploads and PostgreSQL history. See [MILESTONE3.md](MILESTONE3.md) for setup, local accounts, authorization, API routes, backup/restore and verification gaps. Start with `docker compose up --build -d`; the local application URL is http://localhost:4180.
 
 Milestone 4 adds scheduled Django HSTS drift detection, exact-diff approval, local/GitHub PR providers and merged-revision verification. Run `PYTHONPATH=. python scripts/demo-m4.py` for the disposable local Git demonstration. See [MILESTONE4.md](MILESTONE4.md) for dashboard setup, provider permissions, audit semantics and observed verification limits.
+
+Milestone 6 adds production configuration, roles/audit, durable jobs, bounded pooling, observability and separate production packaging. Start with the [production readiness report](docs/production-readiness.md), [deployment runbook](docs/production-deployment.md), and [measured performance](docs/performance.md). Production startup requires external PostgreSQL/OIDC/TLS/secrets and immutable release images; it is not the development Compose stack.

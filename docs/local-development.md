@@ -1,0 +1,36 @@
+# Local development
+
+Use Docker with Compose v2, Bash, curl and available localhost ports 4180 and 8080. Run commands from the repository root. First startup downloads images and packages.
+
+## Start the application
+
+```bash
+bash scripts/local.sh
+```
+
+The script builds the web and API images, enables the posture worker, starts PostgreSQL, Keycloak and the gateway, runs migrations on API startup, seeds local memberships and waits for identity and API readiness. Open http://localhost:4180. Local users are `admin`, `developer`, `approver` and `outsider`. Each local password is `local-` followed by the username. Use Applications to register a repository. See [hosted setup](../MILESTONE3.md) for CI upload and [posture setup](../MILESTONE4.md) for the disposable repository.
+
+Check `docker compose --profile posture ps` and `curl -f http://localhost:4180/health/ready`. Stop the development stack with `docker compose --profile posture down`. Named development volumes persist.
+
+## Prepare the browser demonstration
+
+Use Python 3.11+, Git and Node 22 with npm. Install once.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[web,test-web]'
+npm --prefix web ci
+web/node_modules/.bin/playwright install chromium --only-shell
+```
+
+With both ports free, run the entire demonstration.
+
+```bash
+bash scripts/local.sh demo
+```
+
+The demo creates a fresh Compose project, seeds a local Git repository and generates a sanitized run from `examples/m2`. Playwright exercises a blocked upload, exception review and a separate remediation approval, merge and verification. The browser triggers verification explicitly, so the polling worker stays off in demo mode. The exit trap removes only the temporary demo stack and its volumes.
+
+Compose supplies local settings. For other deployments see [example.env](../deploy/example.env) and [the registry format](../deploy/integrations.local.json). The API and worker need the same database and registry. The sample identity realm and Git integration are for disposable local use.
+
+For an older persisted Keycloak realm, add the built-in `basic` scope as a default client scope on `appsec-local` and sign in again. Startup realm import applies to newly created realms.

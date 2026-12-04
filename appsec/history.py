@@ -1,5 +1,4 @@
 """Optional PostgreSQL store; all ingestion is atomic and append-only."""
-from pathlib import Path
 from .core import InputError, canonical, digest
 from .milestone2 import replay
 
@@ -13,9 +12,9 @@ def connect(dsn):
 
 
 def migrate(conn):
-    with conn.transaction():
-        conn.execute('SELECT pg_advisory_xact_lock(7823452)')
-        conn.execute((Path(__file__).parent/'migrations/001_history.sql').read_text())
+    # All entry points share the ordered/checksummed migration runner.
+    from .migrations import upgrade
+    upgrade(conn)
 
 
 def ingest(conn, run):

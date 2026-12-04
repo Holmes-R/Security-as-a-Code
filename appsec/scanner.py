@@ -52,13 +52,19 @@ def scan(repo, revision, repository, gitleaks="gitleaks"):
             v = subprocess.run([gitleaks, "version"], capture_output=True, timeout=10, env=env)
             if v.returncode or v.stdout.decode().strip().removeprefix("v") != SCANNER_VERSION:
                 return e
-            p = subprocess.run([gitleaks, "dir", str(tree), "--config", str(ROOT / "gitleaks.toml"),
+            # Gitleaks may omit an empty JSON report when stdout is a pipe.
+            # An anonymous RAM-backed regular file keeps native data off disk.
+            if not hasattr(os,'memfd_create'):return e
+            with os.fdopen(os.memfd_create('appsec-redacted-report',os.MFD_CLOEXEC),'w+b') as native_report:
+                p = subprocess.run([gitleaks, "dir", str(tree), "--config", str(ROOT / "gitleaks.toml"),
                                 "--exit-code", "42", "--redact=100", "--no-banner", "--ignore-gitleaks-allow",
                                 "--gitleaks-ignore-path", str(ignore), "--report-format", "json",
-                                "--report-path", "/dev/stdout"], cwd=root, env=env, capture_output=True, timeout=120)
+                                "--report-path", "/proc/self/fd/"+str(native_report.fileno())], cwd=root, env=env, stdout=native_report, stderr=subprocess.PIPE, pass_fds=(native_report.fileno(),), timeout=120)
+                native_report.seek(0)
+                report_bytes=p.stdout if isinstance(p.stdout,bytes) else native_report.read()
             if p.returncode not in (0, 42):
                 return e
-            raw = json.loads(p.stdout)
+            raw = json.loads(report_bytes)
             if type(raw) is not list or (p.returncode == 42) != bool(raw):
                 return e
             findings = []

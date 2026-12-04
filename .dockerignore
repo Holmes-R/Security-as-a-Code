@@ -4,3 +4,12 @@ web/node_modules
 web/dist
 runs
 **/__pycache__
+
+.aws
+.codex
+.agents
+.env
+.tools
+.ruff_cache
+web/test-results
+web/playwright-report

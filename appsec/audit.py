@@ -1,0 +1,49 @@
+"""Transactional, allowlisted business audit events. Never persist request/exception bodies here."""
+
+from psycopg.types.json import Jsonb
+
+from .telemetry import correlation_id
+
+ALLOWED = {
+    "policy_version",
+    "control",
+    "decision",
+    "gate",
+    "role",
+    "status",
+    "environment",
+    "digest",
+    "sequence",
+    "count",
+    "version",
+}
+
+
+def sanitize(details):
+    result = {}
+    for key, value in details.items():
+        if key not in ALLOWED:
+            continue
+        if type(value) in (bool, int, float):
+            result[key] = value
+        elif type(value) is str and len(value) <= 128:
+            # Only bounded identifiers/enumerations. Free-form reasons, names, diffs and source are excluded.
+            import re
+
+            if re.fullmatch(r"[A-Za-z0-9_.:-]+", value):
+                result[key] = value
+    return result
+
+
+def record(conn, org, actor, event, resource="", **details):
+    conn.execute(
+        "INSERT INTO audit_events(org_id,actor,event,resource,correlation_id,details) VALUES (%s,%s,%s,%s,%s,%s)",
+        (
+            org,
+            str(actor),
+            event,
+            str(resource),
+            correlation_id.get(),
+            Jsonb(sanitize(details)),
+        ),
+    )
