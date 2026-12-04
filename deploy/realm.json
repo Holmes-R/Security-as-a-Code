@@ -1,0 +1,93 @@
+{
+  "realm": "appsec",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "appsec-local",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-development-only",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:4180/oauth2/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:4180"
+      ],
+      "protocol": "openid-connect",
+      "defaultClientScopes": [
+        "email",
+        "profile"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "10000000-0000-0000-0000-000000000001",
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@example.test",
+      "emailVerified": true,
+      "firstName": "admin",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-admin",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000002",
+      "username": "developer",
+      "enabled": true,
+      "email": "developer@example.test",
+      "emailVerified": true,
+      "firstName": "developer",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-developer",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000003",
+      "username": "approver",
+      "enabled": true,
+      "email": "approver@example.test",
+      "emailVerified": true,
+      "firstName": "approver",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-approver",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "10000000-0000-0000-0000-000000000004",
+      "username": "outsider",
+      "enabled": true,
+      "email": "outsider@example.test",
+      "emailVerified": true,
+      "firstName": "outsider",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-outsider",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

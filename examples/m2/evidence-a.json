@@ -1,0 +1,48 @@
+{
+  "secrets.no_findings": {
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "findings": [],
+    "repository": "example/a",
+    "scanner": {
+      "name": "gitleaks",
+      "ruleset_version": "3f4c820ddb4c4c8bb7e9f03809b282402cdcd1d60616723aba3a616ebead5630",
+      "version": "8.24.2"
+    },
+    "scope": "committed-tree",
+    "status": "complete",
+    "version": 1
+  },
+  "semgrep.severity_threshold": {
+    "version": 2,
+    "type": "semgrep.v2",
+    "repository": "example/a",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "scope": "committed-tree",
+    "scanner": {
+      "version": "demo",
+      "ruleset_version": "synthetic-rules"
+    },
+    "status": "complete",
+    "data": {
+      "severities": [
+        "error"
+      ]
+    }
+  },
+  "django.hsts": {
+    "version": 2,
+    "type": "django-static.v2",
+    "repository": "example/a",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "scope": "committed-tree",
+    "scanner": {
+      "version": "1",
+      "ruleset_version": "97562d220b36fc9ea260766b24addc9870f131897a51f48378b9bd5b5da4c38d"
+    },
+    "status": "complete",
+    "data": {
+      "settings_path": "settings.py",
+      "seconds": 7200
+    }
+  }
+}

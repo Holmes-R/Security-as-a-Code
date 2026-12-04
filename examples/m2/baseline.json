@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "application": "organization",
+  "controls": {
+    "secrets.no_findings": {
+      "mandatory": true,
+      "scope": "committed-tree",
+      "parameters": {}
+    },
+    "semgrep.severity_threshold": {
+      "mandatory": true,
+      "scope": "committed-tree",
+      "parameters": {
+        "threshold": "error"
+      }
+    },
+    "django.hsts": {
+      "mandatory": true,
+      "scope": "committed-tree",
+      "parameters": {
+        "settings_path": "settings.py",
+        "min_seconds": 3600
+      }
+    }
+  }
+}

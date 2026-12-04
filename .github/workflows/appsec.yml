@@ -1,0 +1,52 @@
+name: AppSec mandatory gate
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  appsec:
+    name: AppSec mandatory gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Load trusted evaluator and mandatory policy
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - name: Obtain candidate commit as scan data only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install trusted package and pinned tools
+        working-directory: trusted
+        run: |
+          python -m pip install .
+          bash scripts/install-tools.sh "$RUNNER_TEMP/appsec-tools"
+          echo "$RUNNER_TEMP/appsec-tools" >> "$GITHUB_PATH"
+      - name: Evaluate exact PR head using trusted inputs
+        working-directory: trusted
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          REPOSITORY_ID: ${{ github.repository }}
+        run: |
+          appsec audit --repo ../candidate --commit "$CANDIDATE_SHA" \
+            --repository-id "$REPOSITORY_ID" --policy appsec.yaml \
+            --out "$RUNNER_TEMP/appsec-run"
+      - name: Retain sanitized evidence and explained decision
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: appsec-sanitized-run
+          path: ${{ runner.temp }}/appsec-run/*.json
+          if-no-files-found: warn
+          retention-days: 14

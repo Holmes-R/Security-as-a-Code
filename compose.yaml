@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: appsec
+      POSTGRES_PASSWORD: local-database-only
+      POSTGRES_DB: appsec
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U appsec -d appsec]
+      interval: 3s
+      retries: 30
+  identity:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: [start-dev, --import-realm]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-bootstrap-only
+      KC_HOSTNAME: http://localhost:8080
+      KC_HTTP_ENABLED: 'true'
+    ports: ['127.0.0.1:8080:8080']
+    volumes: [./deploy/realm.json:/opt/keycloak/data/import/realm.json:ro, identity-data:/opt/keycloak/data]
+  api:
+    build:
+      context: .
+      dockerfile: deploy/api.Dockerfile
+    environment:
+      APPSEC_DATABASE_URL: postgresql://appsec:local-database-only@db/appsec
+      OIDC_ISSUER: http://localhost:8080/realms/appsec
+      OIDC_JWKS_URL: http://identity:8080/realms/appsec/protocol/openid-connect/certs
+      OIDC_CLIENT_ID: appsec-local
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 5s
+      retries: 30
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    depends_on:
+      api: {condition: service_healthy}
+  gateway:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    command: [--config=/etc/oauth2-proxy.cfg]
+    volumes: [./deploy/oauth2-proxy.cfg:/etc/oauth2-proxy.cfg:ro]
+    ports: ['127.0.0.1:4180:4180']
+    depends_on: [web, identity]
+volumes:
+  database:
+  identity-data:

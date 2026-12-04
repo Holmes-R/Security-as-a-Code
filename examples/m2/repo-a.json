@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "application": "a",
+  "controls": {
+    "semgrep.severity_threshold": {
+      "mandatory": true,
+      "scope": "committed-tree",
+      "parameters": {
+        "threshold": "warning"
+      }
+    },
+    "django.hsts": {
+      "mandatory": true,
+      "scope": "committed-tree",
+      "parameters": {
+        "settings_path": "settings.py",
+        "min_seconds": 7200
+      }
+    }
+  }
+}

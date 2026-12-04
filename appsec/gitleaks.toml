@@ -1,0 +1,8 @@
+title = "Milestone 1 ruleset"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "appsec-synthetic"
+description = "Nonfunctional acceptance-test token"
+regex = '''APPSEC_TEST_[A-Z0-9]{20}'''

@@ -1,0 +1,1 @@
+{"commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","findings":[],"repository":"example/repository","scanner":{"name":"gitleaks","ruleset_version":"3f4c820ddb4c4c8bb7e9f03809b282402cdcd1d60616723aba3a616ebead5630","version":"8.24.2"},"scope":"committed-tree","status":"complete","version":1}

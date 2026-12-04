@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "id": "EX-a",
+      "repository": "example/a",
+      "control": "semgrep.severity_threshold",
+      "scope": "committed-tree",
+      "owner": "team-a",
+      "approver": "organization-security",
+      "reason": "synthetic demonstration",
+      "expires_at": "2026-12-05T00:00:00Z"
+    },
+    {
+      "id": "EX-b",
+      "repository": "example/b",
+      "control": "semgrep.severity_threshold",
+      "scope": "committed-tree",
+      "owner": "team-b",
+      "approver": "organization-security",
+      "reason": "synthetic demonstration",
+      "expires_at": "2026-12-05T00:00:00Z"
+    }
+  ]
+}
