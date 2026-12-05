@@ -1,0 +1,10 @@
+{
+  "applications": 3000,
+  "evaluations": 30000,
+  "compute_median_ms": 35.98797499989814,
+  "compute_max_ms": 36.44858999996359,
+  "csv_ms": 0.21242000002530403,
+  "csv_bytes": 597,
+  "database_latency": "not measured",
+  "http_dashboard_latency": "not measured"
+}

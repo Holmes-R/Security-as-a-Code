@@ -36,3 +36,11 @@ See [milestone-6.md](milestone-6.md) for the current completion report. Typed co
 ## Advanced policy management
 
 Version 3 specification/schema, deterministic hierarchy, control registry/templates, editor, review lifecycle, simulations, scheduled publication and pinned offline distribution are implemented. The current full suite has 75 tests: 63 passed and 12 database tests skipped; ten Rego tests, Ruff and frontend build pass. The database lifecycle/concurrency and real browser workflow are implemented but not verified in this restricted environment. Existing evaluator bytes and earlier migrations remain unchanged. Details and limitations: [milestone-7.md](milestone-7.md).
+
+## Compliance governance
+
+Framework metadata, mappings, evidence versions/reviews, assessments, scoped auditors, reports and dashboard are implemented. See [milestone-8.md](milestone-8.md) for verification and outstanding integrations.
+
+## Analytics
+
+Analytics API, React views, report templates/history, scheduled generation and exports are implemented. Synthetic calculation benchmarks pass; real PostgreSQL latency and scheduled-report verification remain pending. See milestone-9.md.

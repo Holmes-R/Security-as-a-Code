@@ -48,3 +48,11 @@ Two synthetic browser contract tests are in `web/tests/operations.spec.ts`; run 
 `tests/test_policy_management.py` covers schema/migration, hierarchy/conflicts, origins, exception expiry, simulations, scalar editor synchronization, pinned bundles, offline cache, review authorization and CLI exits. Optional PostgreSQL tests cover immutable publication, rollback, concurrent publishing and scheduled publication. `web/tests/policy.spec.ts` adds the full organization/developer/reviewer flow; the synthetic operations suite also checks editor synchronization.
 
 Observed: 75 Python tests discovered, 63 passed, 12 PostgreSQL-dependent skipped; ten Rego tests passed; Ruff, compilation, shell syntax and TypeScript/Vite production build passed. Docker access and Vite listeners are denied here, so SQL/browser checks remain unverified. Run `scripts/quality.sh`, `scripts/test-postgres.sh` and `scripts/local.sh demo` on a disposable enabled host. See [milestone-7.md](milestone-7.md).
+
+## Compliance checks
+
+Run `.venv/bin/python -m unittest discover -s tests -v`, `.venv/bin/ruff check appsec tests scripts`, `npm --prefix web run build`, and the disposable PostgreSQL script `bash scripts/test-postgres.sh`. See [milestone-8.md](milestone-8.md) for observed outcomes and limitations.
+
+## Analytics
+
+Analytics tests are in `tests/test_analytics.py`. Run the full Python suite, Ruff and frontend build; synthetic performance is recorded in `docs/analytics/performance.json`. Database and browser validation remain environment-dependent.

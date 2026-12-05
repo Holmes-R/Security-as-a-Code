@@ -109,3 +109,9 @@ Milestone 6 adds production configuration, roles/audit, durable jobs, bounded po
 The expanded [Milestone 6 completion report](docs/milestone-6.md) includes administration, invitations, audit/job screens, quality checks, observed results and the proposed commit message.
 
 Advanced policy management adds v3 authoring, hierarchical requirements, independent review/publication, simulations and pinned offline bundles. Run `bash scripts/demo-policy.sh` for the synthetic local workflow, or open **Policy workspace** in the dashboard. [Specification, setup, commands and verification](docs/milestone-7.md).
+
+Compliance governance links framework references, internal controls, sanitized evaluation evidence and independent reviewer assessments. Run `.venv/bin/python scripts/demo-compliance.py` and see [the compliance report](docs/milestone-8.md).
+
+## Analytics
+
+Analytics dashboards and owner-scoped report history are available under **Analytics**. See [analytics setup, formulas and results](docs/milestone-9.md).

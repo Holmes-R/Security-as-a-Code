@@ -181,6 +181,8 @@ def main():
                 from .policy_service import publish_due
                 with connect(cfg.database_url) as publication_conn:
                     publish_due(publication_conn)
+                    from .analytics_api import due_reports
+                    due_reports(publication_conn)
                 last_enqueue = time.monotonic()
             with connect(cfg.database_url) as conn:
                 jobs.heartbeat(conn, worker_id)

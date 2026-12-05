@@ -31,3 +31,11 @@ The local Git provider edits a supported static HSTS assignment after a separate
 `policy_management.py` validates v3 against `policy-v3.schema.json`, resolves five selector-scoped levels, records origins and filters evidence before invoking the unchanged v2 decision engine. `policy_editor.py` edits YAML scalars by parser offsets. `policy_cli.py` supplies local policy commands, digest-pinned cache synchronization and advanced evaluation. Compiler/evaluator fingerprints guard replay compatibility.
 
 Migration 006 introduces mutable version-locked drafts, immutable reviews/publications/bundles and active policy pointers. `policy_service.py` serializes publication, validates inheritance, requires separate review and supports future publication via the existing worker. `policy_api.py` authorizes authoring, previews, simulations and exports per organization/repository. Simulations never write original run decisions. `PolicyWorkspace.tsx` provides source/visual editing and review operations. Legacy CI ingestion remains v2; advanced evaluation receipts are separate local outputs. See [milestone-7.md](milestone-7.md).
+
+## Compliance governance
+
+`compliance.py` defines typed framework/mapping/evidence/assessment contracts. Migration 007 stores tenant-scoped metadata and append-only assessments/reviews; `compliance_storage.py` provides content-addressed local/S3 interfaces. `compliance_api.py` authorizes lists, details, writes and exports; technical run snapshots and manual judgments are stored independently. `web/src/Compliance.tsx` presents governance data. See [milestone-8.md](milestone-8.md).
+
+## Analytics
+
+Analytics uses indexed run summaries and bounded joins to persisted posture/compliance/job records. `analytics.py` defines formulas; `analytics_api.py` enforces scope and snapshots; migration 008 stores labels/templates/reports. Existing worker executes scheduled report slots.

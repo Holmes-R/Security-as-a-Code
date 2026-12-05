@@ -1,3 +1,5 @@
+import {Analytics} from './Analytics';
+import {Compliance} from './Compliance';
 import {PolicyWorkspace} from './PolicyWorkspace';
 import {api} from './api';
 import {Administration, Invitations, Onboarding, ServiceIdentities, ApplicationAccess} from './Administration';
@@ -20,14 +22,14 @@ function App(){
   useEffect(()=>{
     if(!org)return; let active=true;setBusy(true);setError('');setResult(null);
     const path=screen==='applications'?`/orgs/${org}/applications`:screen==='history'?`/repositories/${repo}/runs?limit=21&offset=${page*20}${gate?'&gate='+gate:''}`:screen==='detail'?`/repositories/${repo}/runs/${encodeURIComponent(runId)}`:`/orgs/${org}/policies`;
-    const request=['posture','administration','audit','jobs','policy-workspace'].includes(screen)?Promise.resolve(true):screen==='management'?Promise.all([api(path),repo?api(`/repositories/${repo}/exceptions`):Promise.resolve([])]):api(path);
+    const request=['posture','administration','audit','jobs','policy-workspace','compliance','analytics'].includes(screen)?Promise.resolve(true):screen==='management'?Promise.all([api(path),repo?api(`/repositories/${repo}/exceptions`):Promise.resolve([])]):api(path);
     request.then(x=>{if(active)setResult({key,value:x})}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setBusy(false)});return()=>{active=false};
   },[key]);
   async function act(action:()=>Promise<unknown>){setError('');setNotice('');try{await action();setNotice('Saved.');setRefresh(x=>x+1)}catch(e){setError(e instanceof Error?e.message:'Invalid input.')}}
   function history(id:string){setPage(0);setGate('');setRepo(id);setScreen('history')}
   return <><header><strong>Security-as-Code</strong><a href="/oauth2/sign_out">Sign out</a></header><main>
     <label>Organization <select value={org} onChange={e=>{setText('');setNotice('');setName('');setRepoName('');setOrg(e.target.value);setRepo('');setScreen('applications')}}>{identity?.organizations.map((o:Obj)=><option key={o.id} value={o.id}>{o.name} · {o.role}</option>)}</select></label>
-    <Invitations/><Onboarding/><nav><button onClick={()=>setScreen('applications')}>Applications</button>{repo&&<button onClick={()=>setScreen('history')}>Run history</button>}{repo&&<button onClick={()=>setScreen('posture')}>Posture & remediation</button>}<button onClick={()=>setScreen('management')}>Policies & exceptions</button><button onClick={()=>setScreen('policy-workspace')}>Policy workspace</button><button onClick={()=>setScreen('audit')}>Audit log</button>{manage&&<button onClick={()=>setScreen('jobs')}>Background jobs</button>}{['admin','organization_admin','platform_admin'].includes(role)&&<button onClick={()=>setScreen('administration')}>Administration</button>}</nav>
+    <Invitations/><Onboarding/><nav><button onClick={()=>setScreen('applications')}>Applications</button>{repo&&<button onClick={()=>setScreen('history')}>Run history</button>}{repo&&<button onClick={()=>setScreen('posture')}>Posture & remediation</button>}<button onClick={()=>setScreen('management')}>Policies & exceptions</button><button onClick={()=>setScreen('policy-workspace')}>Policy workspace</button><button onClick={()=>setScreen('compliance')}>Compliance</button><button onClick={()=>setScreen('analytics')}>Analytics</button><button onClick={()=>setScreen('audit')}>Audit log</button>{manage&&<button onClick={()=>setScreen('jobs')}>Background jobs</button>}{['admin','organization_admin','platform_admin'].includes(role)&&<button onClick={()=>setScreen('administration')}>Administration</button>}</nav>
     {error&&<div role="alert">{error} <a href="/oauth2/start?rd=/">Sign in</a><button onClick={()=>setRefresh(x=>x+1)}>Retry</button></div>}{notice&&<p role="status">{notice}</p>}
     {!org&&identity&&<p>No organization membership. Ask an administrator to grant access.</p>}{busy&&<p role="status">Loading…</p>}
     {!busy&&data&&screen==='applications'&&<><h1>Applications</h1>{!data.length&&<p>No registered applications.</p>}{data.map((a:Obj)=><article key={a.repository_id||a.id}><h2>{a.name}</h2><p>{a.repository} · {a.run_count} runs</p>{a.repository_id&&<button onClick={()=>history(a.repository_id)}>View runs for {a.name}</button>}</article>)}{manage&&<form onSubmit={e=>{e.preventDefault();act(()=>api(`/orgs/${org}/applications`,'POST',{name,repository:repoName}))}}><h2>Register application</h2><label>Name<input required value={name} onChange={e=>setName(e.target.value)}/></label><label>Repository identity<input required placeholder="owner/repo" value={repoName} onChange={e=>setRepoName(e.target.value)}/></label><button>Register</button></form>}</>}
@@ -53,6 +55,8 @@ function App(){
     {screen==='administration'&&org&&['admin','organization_admin','platform_admin'].includes(role)&&<ApplicationAccess key={org} org={org}/>}
     {screen==='administration'&&repo&&manage&&<ServiceIdentities key={repo} repo={repo}/>}
     {org&&screen==='policy-workspace'&&<PolicyWorkspace key={org} org={org} repo={repo} subject={identity?.subject||''} manage={manage} approve={approve} canAuthor={role!=='auditor'}/>}
+    {org&&screen==='compliance'&&<Compliance org={org} repo={repo} manage={manage} approve={approve}/>}
+    {org&&screen==='analytics'&&<Analytics key={org} org={org}/>}
   </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

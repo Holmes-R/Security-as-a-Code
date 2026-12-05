@@ -13,3 +13,8 @@ GRANT INSERT ON policy_drafts,policy_reviews,policy_publications,policy_active T
 GRANT UPDATE ON policy_drafts,policy_active TO appsec_runtime;
 GRANT DELETE ON policy_active TO appsec_runtime;
 GRANT INSERT ON policy_bundles TO appsec_runtime;
+GRANT INSERT ON compliance_frameworks,compliance_requirements,compliance_mappings,compliance_evidence,compliance_assessments,compliance_reviews,compliance_auditors TO appsec_runtime;
+GRANT UPDATE ON compliance_evidence,compliance_auditors TO appsec_runtime;
+GRANT DELETE ON compliance_auditors TO appsec_runtime;
+GRANT INSERT ON analytics_application_labels,analytics_templates,analytics_reports TO appsec_runtime;
+GRANT UPDATE ON analytics_application_labels,analytics_templates TO appsec_runtime;

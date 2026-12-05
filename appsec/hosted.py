@@ -417,3 +417,11 @@ from .policy_management import PolicyError
 @app.exception_handler(PolicyError)
 async def invalid_advanced_policy(request, exc):
     return JSONResponse({'detail':exc.diagnostic['path']+': '+exc.diagnostic['message'], 'diagnostics':[exc.diagnostic]}, status_code=422)
+
+from .compliance_api import router as compliance_router
+
+app.include_router(compliance_router)
+
+from .analytics_api import router as analytics_router
+
+app.include_router(analytics_router)

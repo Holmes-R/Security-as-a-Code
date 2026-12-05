@@ -58,3 +58,11 @@ bash scripts/local.sh demo        # fresh hosted approval/browser/restore flow
 ```
 
 The full demo generates `runs/policy-demo/` and includes `web/tests/policy.spec.ts`. Production deployments must apply migration 006 and reapply runtime grants. Scheduled publication requires the worker. See [milestone-7.md](milestone-7.md) for exact commands and the v3/legacy gate boundary.
+
+## Compliance
+
+Run `.venv/bin/python scripts/demo-compliance.py` for the shared synthetic evidence example. After `bash scripts/local.sh`, open Compliance to register framework references and review evidence. Migration 007 applies during development startup.
+
+## Analytics
+
+Run `.venv/bin/python scripts/benchmark-analytics.py` for the known synthetic dataset. Start the existing stack and open Analytics. Migration 008 and runtime grants are required for hosted reports.
