@@ -43,3 +43,7 @@ Analytics uses indexed run summaries and bounded joins to persisted posture/comp
 ## Enterprise integrations
 
 Enterprise integrations use an operator registry and existing secret references. Migration 009 stores connections/deduplicated deliveries/immutable history; the existing worker dispatches with authorization rechecks. `enterprise.py` supplies injected transports, and `enterprise_identity.py` supplies controlled group mapping. See milestone-10.md for unsupported workflows.
+
+## Optional AI assistance
+
+The hosted AI router uses server-authorized scalar source snapshots and strict source-equal factual claims. It never calls policy publication, exception approval, remediation mutation or assessment completion. Generated policies pass the existing schema and baseline checks and enter the existing draft service. Deterministic simulation runs before impact summarization. Organization settings serialize metered calls; immutable usage/response rows and existing audit events retain provenance. Providers are a local mock or an operator-configured HTTPS JSON gateway using existing secret references. See [milestone-11.md](milestone-11.md) for privacy boundaries and incomplete advanced narrative workflows.

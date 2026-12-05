@@ -70,3 +70,7 @@ Run `.venv/bin/python scripts/benchmark-analytics.py` for the known synthetic da
 ## Enterprise integrations
 
 Use `examples/integrations/registry.mock.json` through APPSEC_ENTERPRISE_REGISTRY in API/worker. Run `.venv/bin/python scripts/demo-integrations.py`; open Integrations in the local dashboard. External delivery is disabled by default.
+
+## Optional AI assistant
+
+Run `.venv/bin/python scripts/demo-ai.py` without credentials or services. For the hosted assistant, start the existing stack, apply migration 010/runtime grants, and enable the mock provider for a synthetic organization with the administrator settings API documented in [milestone-11.md](milestone-11.md). AI is off by default; offline evaluation remains independent.

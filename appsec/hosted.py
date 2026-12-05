@@ -429,3 +429,7 @@ app.include_router(analytics_router)
 from .enterprise_api import router as enterprise_router
 
 app.include_router(enterprise_router)
+
+from .ai_api import router as ai_router
+
+app.include_router(ai_router)

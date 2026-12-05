@@ -69,6 +69,11 @@ class Settings:
     oidc_client_id: str = ""
     integrations_file: str = ""
     worker_id_file: str = "/tmp/appsec-worker-id"
+    ai_enabled: bool = False
+    ai_provider: str = "mock"
+    ai_model: str = "gpt-4o"
+    ai_api_key: str = field(default="", repr=False)
+    ai_request_timeout: int = 30
     auto_migrate: bool = True
     pool_size: int = 8
     pool_timeout: int = 5
@@ -105,9 +110,21 @@ class Settings:
             "trace_endpoint": "APPSEC_TRACE_ENDPOINT",
             "otlp_endpoint": "APPSEC_OTLP_ENDPOINT",
             "worker_id_file": "APPSEC_WORKER_ID_FILE",
+            "ai_provider": "APPSEC_AI_PROVIDER",
+            "ai_model": "APPSEC_AI_MODEL",
+            "ai_api_key": "APPSEC_AI_API_KEY",
         }.items():
             if key in env:
                 values[field_name] = env[key]
+        raw_ai = env.get("APPSEC_AI_ENABLED", "false")
+        if raw_ai not in ("true", "false"):
+            raise ConfigurationError("APPSEC_AI_ENABLED: expected true/false")
+        values["ai_enabled"] = raw_ai == "true"
+        raw_timeout = env.get("APPSEC_AI_REQUEST_TIMEOUT", "30")
+        try:
+            values["ai_request_timeout"] = int(raw_timeout)
+        except ValueError:
+            raise ConfigurationError("APPSEC_AI_REQUEST_TIMEOUT: expected integer") from None
         for name in [
             "pool_size",
             "pool_timeout",

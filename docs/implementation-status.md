@@ -48,3 +48,7 @@ Analytics API, React views, report templates/history, scheduled generation and e
 ## Enterprise integrations
 
 Enterprise framework, API, dashboard, CI examples and mock contracts are implemented. Full remote reconciliation, extra remediation providers and SCIM provisioning remain incomplete. 75 Python tests pass with 15 prerequisite skips; no live services were contacted. See milestone-10.md.
+
+## AI-assisted governance
+
+Implemented the optional advisory provider boundary, organization opt-in/budgets, source-grounded outputs, schema/baseline-checked policy drafts, partial mapping suggestions, deterministic simulation summaries, contextual UI, usage/audit provenance and feedback. See [milestone-11.md](milestone-11.md) for exact behavior, verification and remaining narrative/production qualification work. AI cannot publish policies or change evaluation results.

@@ -1,3 +1,4 @@
+import {AIAssistant} from './AIAssistant';
 import {Integrations} from './Integrations';
 import {Analytics} from './Analytics';
 import {Compliance} from './Compliance';
@@ -59,6 +60,7 @@ function App(){
     {org&&screen==='compliance'&&<Compliance org={org} repo={repo} manage={manage} approve={approve}/>}
     {org&&screen==='analytics'&&<Analytics key={org} org={org}/>}
     {org&&screen==='integrations'&&<Integrations key={org} org={org} manage={manage}/>}
+    {org&&['policy-workspace','detail','compliance','analytics'].includes(screen)&&<AIAssistant key={org} org={org} repo={repo} runId={runId} screen={screen}/>}
   </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

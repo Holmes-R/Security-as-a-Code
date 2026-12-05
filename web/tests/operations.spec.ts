@@ -51,3 +51,25 @@ test('policy YAML and visual scalar editor stay synchronized',async({page})=>{
  await expect(page.getByRole('button',{name:'Save draft',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Approve exact version'})).toHaveCount(0);
 });
+
+test('AI advisory shows grounded unknown and records feedback without changing decisions',async({page})=>{
+ let feedback=false;
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path.endsWith('/feedback'))feedback=true;
+  const value=path.endsWith('/me')?{subject:'developer',organizations:[{id:'org',name:'Synthetic',role:'developer'}]}:
+   path.endsWith('/ai/settings')?{enabled:true}:
+   path.endsWith('/ai/assist')?{id:'answer',label:'AI-assisted advisory; human review required',model_version:'mock-governance-1',template_version:'governance-assistant-1',summary:'The cited decision remains unknown.',content:{claims:[{source:'policy:one',field:'decision',value:'unknown'}],recommendations:['collect_evidence'],unsupported:[],mappings:[],policy:null},references:[]}:
+   path.endsWith('/catalog')?[]:path.endsWith('/templates')?[]:path.endsWith('/versions')?[]:[];
+  await route.fulfill({json:value});
+ });
+ await page.goto('/');
+ await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ await page.getByRole('button',{name:'AI assistant · advisory'}).click();
+ await page.getByLabel('Authorized record ID').fill('one');
+ await page.getByRole('button',{name:'Ask assistant',exact:true}).click();
+ await expect(page.getByText('The cited decision remains unknown.')).toBeVisible();
+ await page.getByRole('button',{name:'inaccurate',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('Feedback recorded');
+ expect(feedback).toBeTruthy();
+});

@@ -60,3 +60,7 @@ Analytics tests are in `tests/test_analytics.py`. Run the full Python suite, Ruf
 ## Enterprise integrations
 
 Enterprise tests inject MockTransport for all connectors, errors and duplicate cases. `.venv/bin/python -m unittest tests/test_enterprise.py -v` runs them without external services. Full suite: 90 tests, 75 passed and 15 prerequisite skips. Live-provider integration is unverified.
+
+## AI governance
+
+`tests/test_ai.py` uses deterministic providers and injected transport errors. It checks incorrect claims, unsupported controls, missing sources, permission/organization boundaries, minimization, opt-out, quota and failure handling. An optional PostgreSQL test verifies migration/usage/immutability; the operations browser suite contains advisory/feedback coverage. Run the commands and inspect the observed qualification in [milestone-11.md](milestone-11.md); skipped integration tests are not passes.
