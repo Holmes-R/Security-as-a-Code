@@ -73,3 +73,24 @@ test('AI advisory shows grounded unknown and records feedback without changing d
  await expect(page.getByRole('status')).toContainText('Feedback recorded');
  expect(feedback).toBeTruthy();
 });
+
+test('cloud inventory drills into sanitized evidence with explicit coverage denominators',async({page})=>{
+ await page.route('**/api/v1/**',async route=>{
+  const url=new URL(route.request().url()),path=url.pathname;
+  let value:unknown=[];
+  if(path.endsWith('/me'))value={subject:'auditor',organizations:[{id:'org',name:'Synthetic',role:'auditor'}]};
+  else if(path.endsWith('/cloud/accounts'))value={items:[{id:'account',provider:'aws',account:'synthetic-aws',owner:'security-team',environment:'production',region:'approved-region',status:'complete',last_sync:'2026-12-05T10:00:00Z'}],next:null};
+  else if(path.endsWith('/cloud/overview'))value={accounts:1,configured_policy_accounts:1,policy_adoption_denominator:1,fresh_complete_accounts:1,freshness_denominator:1,historical_passing_pairs:9,historical_evaluated_pairs:10,outstanding_actions:1};
+  else if(path.endsWith('/history'))value={items:url.searchParams.get('kind')==='evaluations'?[{id:'evaluation',body:{outcome:'unsatisfied',at:'2026-12-05T12:00:00Z',coverage:{passing:9,denominator:10},results:[{resource:'synthetic/resource',category:'encryption',decision:'fail',basis:'configuration',reason:'inspected_configuration'}]}}]:[],next:null};
+  await route.fulfill({json:value});
+ });
+ await page.goto('/');
+ await page.getByRole('button',{name:'Cloud governance',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Multi-cloud governance'})).toBeVisible();
+ await expect(page.getByText(/policy adoption 1\/1/)).toBeVisible();
+ await page.getByRole('button',{name:'aws / synthetic-aws'}).click();
+ await page.getByRole('button',{name:'evaluations',exact:true}).click();
+ await expect(page.getByRole('cell',{name:'encryption',exact:true})).toBeVisible();
+ await expect(page.getByRole('cell',{name:'fail',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Approve change review',exact:true})).toHaveCount(0);
+});

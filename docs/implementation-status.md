@@ -52,3 +52,7 @@ Enterprise framework, API, dashboard, CI examples and mock contracts are impleme
 ## AI-assisted governance
 
 Implemented the optional advisory provider boundary, organization opt-in/budgets, source-grounded outputs, schema/baseline-checked policy drafts, partial mapping suggestions, deterministic simulation summaries, contextual UI, usage/audit provenance and feedback. See [milestone-11.md](milestone-11.md) for exact behavior, verification and remaining narrative/production qualification work. AI cannot publish policies or change evaluation results.
+
+## Multi-cloud governance
+
+Implemented AWS/Azure/GCP/Kubernetes account registrations, versioned sanitized exports/schemas, deterministic assessments, immutable history, baselines/drift, partial framework mappings, change review/verification and dashboard/reports. Synthetic four-provider verification passed. Native collectors/direct writes are not included; database/browser/live exporter qualification remains unverified. See [milestone-12.md](milestone-12.md).

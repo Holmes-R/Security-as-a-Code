@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "CloudRequirement": {
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Values",
+          "type": "array"
+        },
+        "days": {
+          "anyOf": [
+            {
+              "maximum": 365000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Days"
+        }
+      },
+      "title": "CloudRequirement",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "policy_id": {
+      "pattern": "^[A-Za-z0-9_.-]{1,100}$",
+      "title": "Policy Id",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "requirements": {
+      "additionalProperties": {
+        "$ref": "#/$defs/CloudRequirement"
+      },
+      "maxProperties": 10,
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": [
+          "asset_ownership",
+          "resource_tagging",
+          "data_classification",
+          "encryption",
+          "backup",
+          "retention",
+          "approved_regions",
+          "logging",
+          "access_review",
+          "business_continuity"
+        ]
+      },
+      "title": "Requirements",
+      "type": "object"
+    }
+  },
+  "required": [
+    "version",
+    "policy_id",
+    "revision",
+    "requirements"
+  ],
+  "title": "Policy",
+  "type": "object"
+}

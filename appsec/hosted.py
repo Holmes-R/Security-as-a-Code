@@ -433,3 +433,7 @@ app.include_router(enterprise_router)
 from .ai_api import router as ai_router
 
 app.include_router(ai_router)
+
+from .cloud_api import router as cloud_router
+
+app.include_router(cloud_router)

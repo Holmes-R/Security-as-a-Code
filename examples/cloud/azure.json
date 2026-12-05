@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "snapshot_id": "azure-baseline",
+  "provider": "azure",
+  "account": "synthetic-azure",
+  "environment": "production",
+  "scope": "synthetic-inventory",
+  "categories": [
+    "asset_ownership",
+    "encryption",
+    "backup",
+    "logging",
+    "resource_tagging",
+    "approved_regions",
+    "retention",
+    "data_classification",
+    "access_review",
+    "business_continuity"
+  ],
+  "collected_at": "2026-12-05T10:00:00Z",
+  "expires_at": "2026-12-06T10:00:00Z",
+  "source": "synthetic",
+  "assessment_policy_digest": null,
+  "collector_version": "fixture-1",
+  "status": "complete",
+  "full_inventory": true,
+  "resources": [
+    {
+      "reference": "synthetic/resource-1",
+      "facts": {
+        "owner": "security-team",
+        "tag_keys": [
+          "owner",
+          "environment"
+        ],
+        "classification": "internal",
+        "encrypted": true,
+        "backup_enabled": true,
+        "retention_days": 90,
+        "region": "region-approved",
+        "logging_enabled": true,
+        "access_reviewed_at": "2026-12-01T00:00:00Z",
+        "continuity_tested_at": "2026-06-01T00:00:00Z"
+      },
+      "assessments": {}
+    }
+  ],
+  "iac": null,
+  "integrity": "68c2201e63e23ccfe5642e3a24a2532f43bf4275010fae08bfe2b293c5fd439e"
+}

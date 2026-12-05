@@ -119,3 +119,11 @@ Analytics dashboards and owner-scoped report history are available under **Analy
 ## Enterprise integrations
 
 Enterprise integration registration, delivery queues and mock connector demonstration are available. Run `.venv/bin/python scripts/demo-integrations.py`; see [implementation scope and live-provider gaps](docs/milestone-10.md).
+
+## Multi-cloud governance
+
+Import authorized sanitized AWS, Azure, Google Cloud and Kubernetes exports. Run the offline demo:
+~~~bash
+.venv/bin/python scripts/demo-cloud.py
+~~~
+Or select Cloud governance in the local dashboard. Decisions describe inspected exports; the platform performs no direct cloud changes. [Setup, contracts and verification](docs/milestone-12.md).

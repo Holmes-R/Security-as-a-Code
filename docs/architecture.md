@@ -47,3 +47,7 @@ Enterprise integrations use an operator registry and existing secret references.
 ## Optional AI assistance
 
 The hosted AI router uses server-authorized scalar source snapshots and strict source-equal factual claims. It never calls policy publication, exception approval, remediation mutation or assessment completion. Generated policies pass the existing schema and baseline checks and enter the existing draft service. Deterministic simulation runs before impact summarization. Organization settings serialize metered calls; immutable usage/response rows and existing audit events retain provenance. Providers are a local mock or an operator-configured HTTPS JSON gateway using existing secret references. See [milestone-11.md](milestone-11.md) for privacy boundaries and incomplete advanced narrative workflows.
+
+## Multi-cloud governance
+
+Migration 011 stores immutable account-bound snapshots, policies, evaluations and approved baselines. cloud.py validates exported-resource evidence and evaluates ten typed categories without changing Git evaluator fingerprints. cloud_api.py reuses membership/repository authorization, transactions, audit events and secret-backed HTTPS transport. Mappings reference existing framework requirements. Change requests require independent review and fresh matching evidence; they never invoke a cloud writer. See [milestone-12.md](milestone-12.md) for trust boundaries and qualification.

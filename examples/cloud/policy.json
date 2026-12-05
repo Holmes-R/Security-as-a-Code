@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "policy_id": "cloud-baseline",
+  "revision": 1,
+  "requirements": {
+    "asset_ownership": {
+      "values": [],
+      "days": null
+    },
+    "encryption": {
+      "values": [],
+      "days": null
+    },
+    "backup": {
+      "values": [],
+      "days": null
+    },
+    "logging": {
+      "values": [],
+      "days": null
+    },
+    "resource_tagging": {
+      "values": [
+        "owner",
+        "environment"
+      ],
+      "days": null
+    },
+    "approved_regions": {
+      "values": [
+        "region-approved"
+      ],
+      "days": null
+    },
+    "retention": {
+      "values": [],
+      "days": 30
+    },
+    "data_classification": {
+      "values": [
+        "internal"
+      ],
+      "days": null
+    },
+    "access_review": {
+      "values": [],
+      "days": 90
+    },
+    "business_continuity": {
+      "values": [],
+      "days": 365
+    }
+  }
+}

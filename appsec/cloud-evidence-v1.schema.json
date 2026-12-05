@@ -1,0 +1,385 @@
+{
+  "$defs": {
+    "Facts": {
+      "additionalProperties": false,
+      "properties": {
+        "owner": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.@-]{1,100}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner"
+        },
+        "tag_keys": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tag Keys"
+        },
+        "classification": {
+          "anyOf": [
+            {
+              "enum": [
+                "public",
+                "internal",
+                "confidential",
+                "restricted"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Classification"
+        },
+        "encrypted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Encrypted"
+        },
+        "backup_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Backup Enabled"
+        },
+        "retention_days": {
+          "anyOf": [
+            {
+              "maximum": 365000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retention Days"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_.-]{1,80}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "logging_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Logging Enabled"
+        },
+        "access_reviewed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Access Reviewed At"
+        },
+        "continuity_tested_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Continuity Tested At"
+        }
+      },
+      "title": "Facts",
+      "type": "object"
+    },
+    "IaC": {
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "enum": [
+            "terraform",
+            "kubernetes",
+            "cloudformation",
+            "helm"
+          ],
+          "title": "Tool",
+          "type": "string"
+        },
+        "repository_id": {
+          "title": "Repository Id",
+          "type": "string"
+        },
+        "application_id": {
+          "title": "Application Id",
+          "type": "string"
+        },
+        "commit": {
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "environment": {
+          "pattern": "^[A-Za-z0-9_.-]{1,80}$",
+          "title": "Environment",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "repository_id",
+        "application_id",
+        "commit",
+        "environment"
+      ],
+      "title": "IaC",
+      "type": "object"
+    },
+    "Resource": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "pattern": "^[A-Za-z0-9_./:@=-]{1,250}$",
+          "title": "Reference",
+          "type": "string"
+        },
+        "facts": {
+          "$ref": "#/$defs/Facts"
+        },
+        "assessments": {
+          "additionalProperties": {
+            "enum": [
+              "pass",
+              "fail",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "asset_ownership",
+              "resource_tagging",
+              "data_classification",
+              "encryption",
+              "backup",
+              "retention",
+              "approved_regions",
+              "logging",
+              "access_review",
+              "business_continuity"
+            ]
+          },
+          "title": "Assessments",
+          "type": "object"
+        }
+      },
+      "required": [
+        "reference"
+      ],
+      "title": "Resource",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "snapshot_id": {
+      "pattern": "^[A-Za-z0-9_.:-]{1,120}$",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "provider": {
+      "enum": [
+        "aws",
+        "azure",
+        "gcp",
+        "kubernetes"
+      ],
+      "title": "Provider",
+      "type": "string"
+    },
+    "account": {
+      "pattern": "^[A-Za-z0-9_.:@/-]{1,200}$",
+      "title": "Account",
+      "type": "string"
+    },
+    "environment": {
+      "pattern": "^[A-Za-z0-9_.-]{1,80}$",
+      "title": "Environment",
+      "type": "string"
+    },
+    "scope": {
+      "pattern": "^[A-Za-z0-9_.:/-]{1,120}$",
+      "title": "Scope",
+      "type": "string"
+    },
+    "categories": {
+      "items": {
+        "enum": [
+          "asset_ownership",
+          "resource_tagging",
+          "data_classification",
+          "encryption",
+          "backup",
+          "retention",
+          "approved_regions",
+          "logging",
+          "access_review",
+          "business_continuity"
+        ],
+        "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Categories",
+      "type": "array"
+    },
+    "collected_at": {
+      "format": "date-time",
+      "title": "Collected At",
+      "type": "string"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "source": {
+      "enum": [
+        "configuration_export",
+        "provider_report",
+        "synthetic"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "assessment_policy_digest": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Assessment Policy Digest"
+    },
+    "collector_version": {
+      "pattern": "^[A-Za-z0-9_.-]{1,80}$",
+      "title": "Collector Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "partial",
+        "unavailable"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "full_inventory": {
+      "default": false,
+      "title": "Full Inventory",
+      "type": "boolean"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/Resource"
+      },
+      "maxItems": 2000,
+      "title": "Resources",
+      "type": "array"
+    },
+    "iac": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IaC"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "integrity": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Integrity",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "snapshot_id",
+    "provider",
+    "account",
+    "environment",
+    "scope",
+    "categories",
+    "collected_at",
+    "expires_at",
+    "source",
+    "collector_version",
+    "status",
+    "resources",
+    "integrity"
+  ],
+  "title": "Snapshot",
+  "type": "object"
+}

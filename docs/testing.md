@@ -64,3 +64,7 @@ Enterprise tests inject MockTransport for all connectors, errors and duplicate c
 ## AI governance
 
 `tests/test_ai.py` uses deterministic providers and injected transport errors. It checks incorrect claims, unsupported controls, missing sources, permission/organization boundaries, minimization, opt-out, quota and failure handling. An optional PostgreSQL test verifies migration/usage/immutability; the operations browser suite contains advisory/feedback coverage. Run the commands and inspect the observed qualification in [milestone-11.md](milestone-11.md); skipped integration tests are not passes.
+
+## Cloud governance
+
+tests/test_cloud.py covers normalized contracts, integrity, expiry boundaries, policy-bound provider judgments, account isolation, IaC associations, history, reports and review/verification. Optional PostgreSQL tests cover migrations/import/history/immutability. The operations browser suite includes inventory-to-evidence navigation. Latest regression: 116 discovered, 99 passed, 17 prerequisite skips. Database/browser execution remains blocked locally; see [milestone-12.md](milestone-12.md).

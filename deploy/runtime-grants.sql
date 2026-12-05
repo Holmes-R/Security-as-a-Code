@@ -22,3 +22,6 @@ GRANT INSERT ON enterprise_integrations,enterprise_deliveries,enterprise_deliver
 GRANT UPDATE ON enterprise_integrations,enterprise_deliveries TO appsec_runtime;
 GRANT INSERT ON ai_organization_settings,ai_usage,ai_responses,ai_feedback TO appsec_runtime;
 GRANT UPDATE ON ai_organization_settings TO appsec_runtime;
+
+GRANT INSERT ON cloud_accounts,cloud_snapshots,cloud_policies,cloud_evaluations,cloud_baselines,cloud_mappings,cloud_changes TO appsec_runtime;
+GRANT UPDATE ON cloud_accounts,cloud_changes TO appsec_runtime;

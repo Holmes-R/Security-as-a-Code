@@ -74,3 +74,12 @@ Use `examples/integrations/registry.mock.json` through APPSEC_ENTERPRISE_REGISTR
 ## Optional AI assistant
 
 Run `.venv/bin/python scripts/demo-ai.py` without credentials or services. For the hosted assistant, start the existing stack, apply migration 010/runtime grants, and enable the mock provider for a synthetic organization with the administrator settings API documented in [milestone-11.md](milestone-11.md). AI is off by default; offline evaluation remains independent.
+
+## Cloud governance
+
+Run the offline fixture demonstration with:
+~~~bash
+.venv/bin/python scripts/demo-cloud.py
+bash scripts/local.sh start
+~~~
+Open http://localhost:4180 and select Cloud governance. Development applies migration 011; production must migrate and reapply runtime grants. Use sanitized imports or local mock providers. See [milestone-12.md](milestone-12.md) for commands and fixture expiry.
