@@ -1,0 +1,8 @@
+steps:
+- bash: bash /trusted/scripts/integration-ci.sh
+  displayName: Evaluate pinned security policy
+- task: PublishPipelineArtifact@1
+  condition: always()
+  inputs:
+    targetPath: runs
+    artifact: sanitized-appsec

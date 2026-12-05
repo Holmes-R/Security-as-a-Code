@@ -1,0 +1,6 @@
+appsec:
+  image: $APPSEC_TRUSTED_IMAGE
+  script: ["bash /trusted/scripts/integration-ci.sh"]
+  artifacts:
+    when: always
+    paths: [runs/]

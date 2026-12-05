@@ -1,0 +1,7 @@
+CREATE TABLE enterprise_integrations(id uuid PRIMARY KEY,org_id uuid NOT NULL REFERENCES organizations(id),name text NOT NULL,kind text NOT NULL,registry_key text NOT NULL,enabled boolean NOT NULL DEFAULT true,subscriptions text[] NOT NULL,created_by text NOT NULL,last_sync timestamptz,last_error text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(org_id,name));
+CREATE TABLE enterprise_deliveries(id uuid PRIMARY KEY,org_id uuid NOT NULL REFERENCES organizations(id),integration_id uuid NOT NULL REFERENCES enterprise_integrations(id),event_key text NOT NULL,operation text NOT NULL,payload jsonb NOT NULL,status text NOT NULL DEFAULT 'queued',attempts integer NOT NULL DEFAULT 0,available_at timestamptz NOT NULL DEFAULT now(),error_code text,remote_id text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(integration_id,event_key));
+CREATE TABLE enterprise_delivery_history(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,delivery_id uuid NOT NULL REFERENCES enterprise_deliveries(id),status text NOT NULL,error_code text,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX enterprise_due ON enterprise_deliveries(status,available_at);
+CREATE INDEX enterprise_org_history ON enterprise_deliveries(org_id,created_at DESC,id);
+CREATE TRIGGER enterprise_history_immutable BEFORE UPDATE OR DELETE ON enterprise_delivery_history FOR EACH ROW EXECUTE FUNCTION appsec_immutable();
+INSERT INTO appsec_schema_versions VALUES (9);

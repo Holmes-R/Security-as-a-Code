@@ -39,3 +39,7 @@ Migration 006 introduces mutable version-locked drafts, immutable reviews/public
 ## Analytics
 
 Analytics uses indexed run summaries and bounded joins to persisted posture/compliance/job records. `analytics.py` defines formulas; `analytics_api.py` enforces scope and snapshots; migration 008 stores labels/templates/reports. Existing worker executes scheduled report slots.
+
+## Enterprise integrations
+
+Enterprise integrations use an operator registry and existing secret references. Migration 009 stores connections/deduplicated deliveries/immutable history; the existing worker dispatches with authorization rechecks. `enterprise.py` supplies injected transports, and `enterprise_identity.py` supplies controlled group mapping. See milestone-10.md for unsupported workflows.

@@ -66,3 +66,7 @@ Run `.venv/bin/python scripts/demo-compliance.py` for the shared synthetic evide
 ## Analytics
 
 Run `.venv/bin/python scripts/benchmark-analytics.py` for the known synthetic dataset. Start the existing stack and open Analytics. Migration 008 and runtime grants are required for hosted reports.
+
+## Enterprise integrations
+
+Use `examples/integrations/registry.mock.json` through APPSEC_ENTERPRISE_REGISTRY in API/worker. Run `.venv/bin/python scripts/demo-integrations.py`; open Integrations in the local dashboard. External delivery is disabled by default.

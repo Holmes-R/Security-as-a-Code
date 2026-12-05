@@ -56,3 +56,7 @@ Run `.venv/bin/python -m unittest discover -s tests -v`, `.venv/bin/ruff check a
 ## Analytics
 
 Analytics tests are in `tests/test_analytics.py`. Run the full Python suite, Ruff and frontend build; synthetic performance is recorded in `docs/analytics/performance.json`. Database and browser validation remain environment-dependent.
+
+## Enterprise integrations
+
+Enterprise tests inject MockTransport for all connectors, errors and duplicate cases. `.venv/bin/python -m unittest tests/test_enterprise.py -v` runs them without external services. Full suite: 90 tests, 75 passed and 15 prerequisite skips. Live-provider integration is unverified.

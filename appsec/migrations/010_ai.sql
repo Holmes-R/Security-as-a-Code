@@ -1,0 +1,8 @@
+CREATE TABLE ai_organization_settings(org_id uuid PRIMARY KEY REFERENCES organizations(id),enabled boolean NOT NULL DEFAULT false,provider_key text NOT NULL,monthly_request_limit integer NOT NULL CHECK(monthly_request_limit BETWEEN 1 AND 100000),monthly_budget_micros bigint NOT NULL CHECK(monthly_budget_micros>=0),capabilities text[] NOT NULL DEFAULT '{}');
+CREATE TABLE ai_usage(id uuid PRIMARY KEY,org_id uuid NOT NULL REFERENCES organizations(id),actor text NOT NULL,task text NOT NULL,provider_key text NOT NULL,model_version text NOT NULL,template_version text NOT NULL,status text NOT NULL,input_tokens integer NOT NULL DEFAULT 0,output_tokens integer NOT NULL DEFAULT 0,cost_micros bigint NOT NULL DEFAULT 0,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX ai_usage_org_month ON ai_usage(org_id,created_at);
+CREATE TABLE ai_responses(id uuid PRIMARY KEY REFERENCES ai_usage(id),org_id uuid NOT NULL REFERENCES organizations(id),actor text NOT NULL,task text NOT NULL,sources jsonb NOT NULL,body jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE ai_feedback(id uuid PRIMARY KEY,response_id uuid NOT NULL REFERENCES ai_responses(id),org_id uuid NOT NULL REFERENCES organizations(id),actor text NOT NULL,rating text NOT NULL CHECK(rating IN ('helpful','unhelpful','inaccurate')),created_at timestamptz NOT NULL DEFAULT now());
+CREATE TRIGGER ai_responses_immutable BEFORE UPDATE OR DELETE ON ai_responses FOR EACH ROW EXECUTE FUNCTION appsec_immutable();
+CREATE TRIGGER ai_usage_immutable BEFORE UPDATE OR DELETE ON ai_usage FOR EACH ROW EXECUTE FUNCTION appsec_immutable();
+INSERT INTO appsec_schema_versions VALUES (10);

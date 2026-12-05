@@ -1,0 +1,10 @@
+# Invoke only from a protected required workflow with trusted pinned evaluator/image.
+name: Enterprise policy gate
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: [self-hosted, trusted-appsec-evaluator]
+    steps:
+      - run: bash /trusted/scripts/integration-ci.sh

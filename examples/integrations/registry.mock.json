@@ -1,0 +1,4 @@
+{
+  "sandbox-slack": {"organization":"20000000-0000-0000-0000-000000000001","kind":"slack","mode":"mock","resource":"synthetic-channel"},
+  "sandbox-github": {"organization":"20000000-0000-0000-0000-000000000001","kind":"github","mode":"mock","resource":"synthetic/repository"}
+}

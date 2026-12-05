@@ -115,3 +115,7 @@ Compliance governance links framework references, internal controls, sanitized e
 ## Analytics
 
 Analytics dashboards and owner-scoped report history are available under **Analytics**. See [analytics setup, formulas and results](docs/milestone-9.md).
+
+## Enterprise integrations
+
+Enterprise integration registration, delivery queues and mock connector demonstration are available. Run `.venv/bin/python scripts/demo-integrations.py`; see [implementation scope and live-provider gaps](docs/milestone-10.md).

@@ -425,3 +425,7 @@ app.include_router(compliance_router)
 from .analytics_api import router as analytics_router
 
 app.include_router(analytics_router)
+
+from .enterprise_api import router as enterprise_router
+
+app.include_router(enterprise_router)

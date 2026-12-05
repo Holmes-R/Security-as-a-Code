@@ -1,0 +1,5 @@
+pipeline {
+  agent { label 'trusted-appsec-evaluator' }
+  stages { stage('Security policy') { steps { sh 'bash /trusted/scripts/integration-ci.sh' } } }
+  post { always { archiveArtifacts artifacts: 'runs/**', fingerprint: true } }
+}

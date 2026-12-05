@@ -183,6 +183,8 @@ def main():
                     publish_due(publication_conn)
                     from .analytics_api import due_reports
                     due_reports(publication_conn)
+                    from .enterprise_api import deliver_due
+                    deliver_due(publication_conn)
                 last_enqueue = time.monotonic()
             with connect(cfg.database_url) as conn:
                 jobs.heartbeat(conn, worker_id)

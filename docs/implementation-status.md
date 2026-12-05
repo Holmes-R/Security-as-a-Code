@@ -44,3 +44,7 @@ Framework metadata, mappings, evidence versions/reviews, assessments, scoped aud
 ## Analytics
 
 Analytics API, React views, report templates/history, scheduled generation and exports are implemented. Synthetic calculation benchmarks pass; real PostgreSQL latency and scheduled-report verification remain pending. See milestone-9.md.
+
+## Enterprise integrations
+
+Enterprise framework, API, dashboard, CI examples and mock contracts are implemented. Full remote reconciliation, extra remediation providers and SCIM provisioning remain incomplete. 75 Python tests pass with 15 prerequisite skips; no live services were contacted. See milestone-10.md.

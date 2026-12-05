@@ -18,3 +18,5 @@ GRANT UPDATE ON compliance_evidence,compliance_auditors TO appsec_runtime;
 GRANT DELETE ON compliance_auditors TO appsec_runtime;
 GRANT INSERT ON analytics_application_labels,analytics_templates,analytics_reports TO appsec_runtime;
 GRANT UPDATE ON analytics_application_labels,analytics_templates TO appsec_runtime;
+GRANT INSERT ON enterprise_integrations,enterprise_deliveries,enterprise_delivery_history TO appsec_runtime;
+GRANT UPDATE ON enterprise_integrations,enterprise_deliveries TO appsec_runtime;
