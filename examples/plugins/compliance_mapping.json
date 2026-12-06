@@ -1,0 +1,24 @@
+{
+  "manifest_version": 1,
+  "name": "sample-compliance-mapping",
+  "version": "1.0.0",
+  "publisher": "Local examples",
+  "description": "Synthetic declarative example; no external access.",
+  "kind": "compliance_mapping",
+  "required_capabilities": [
+    "compliance:suggest"
+  ],
+  "compatibility": "appsec-plugin/1",
+  "configuration_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "payload": {
+    "control_id": "django.hsts",
+    "requirement_reference": "ORG-HSTS",
+    "coverage": "partial"
+  },
+  "integrity": "9606cafda6d73f07983fed61b507b3f5f97f1a6055caf352aac6b363aaa30a53"
+}

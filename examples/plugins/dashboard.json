@@ -1,0 +1,23 @@
+{
+  "manifest_version": 1,
+  "name": "sample-dashboard",
+  "version": "1.0.0",
+  "publisher": "Local examples",
+  "description": "Synthetic declarative example; no external access.",
+  "kind": "dashboard",
+  "required_capabilities": [
+    "dashboard:card"
+  ],
+  "compatibility": "appsec-plugin/1",
+  "configuration_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "payload": {
+    "title": "Governance note",
+    "description": "Review evidence freshness before making a compliance judgment."
+  },
+  "integrity": "3163915acde215d034116a7dc1e202d41f79f190d378a3796b9399c2f1e9f113"
+}

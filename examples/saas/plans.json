@@ -1,0 +1,90 @@
+[
+  {
+    "key": "community",
+    "revision": 1,
+    "title": "Community",
+    "trial_days": 0,
+    "entitlements": {
+      "applications": 3,
+      "users": 5,
+      "evaluations": 1000,
+      "policy_templates": 10,
+      "evidence_bytes": 1073741824,
+      "frameworks": 2,
+      "integrations": 1,
+      "ai_requests": 0,
+      "retention_days": 30,
+      "enterprise_identity": false,
+      "reports": 10,
+      "api_requests": 100000,
+      "integration_activity": 1000
+    },
+    "price_reference": null
+  },
+  {
+    "key": "professional",
+    "revision": 1,
+    "title": "Professional",
+    "trial_days": 14,
+    "entitlements": {
+      "applications": 15,
+      "users": 25,
+      "evaluations": 5000,
+      "policy_templates": 50,
+      "evidence_bytes": 5368709120,
+      "frameworks": 10,
+      "integrations": 5,
+      "ai_requests": 500,
+      "retention_days": 150,
+      "enterprise_identity": false,
+      "reports": 50,
+      "api_requests": 500000,
+      "integration_activity": 5000
+    },
+    "price_reference": null
+  },
+  {
+    "key": "business",
+    "revision": 1,
+    "title": "Business",
+    "trial_days": 14,
+    "entitlements": {
+      "applications": 60,
+      "users": 100,
+      "evaluations": 20000,
+      "policy_templates": 200,
+      "evidence_bytes": 21474836480,
+      "frameworks": 40,
+      "integrations": 20,
+      "ai_requests": 2000,
+      "retention_days": 600,
+      "enterprise_identity": true,
+      "reports": 200,
+      "api_requests": 2000000,
+      "integration_activity": 20000
+    },
+    "price_reference": null
+  },
+  {
+    "key": "enterprise",
+    "revision": 1,
+    "title": "Enterprise",
+    "trial_days": 14,
+    "entitlements": {
+      "applications": 300,
+      "users": 500,
+      "evaluations": 100000,
+      "policy_templates": 1000,
+      "evidence_bytes": 107374182400,
+      "frameworks": 200,
+      "integrations": 100,
+      "ai_requests": 10000,
+      "retention_days": 3000,
+      "enterprise_identity": true,
+      "reports": 1000,
+      "api_requests": 10000000,
+      "integration_activity": 100000
+    },
+    "price_reference": null
+  }
+]

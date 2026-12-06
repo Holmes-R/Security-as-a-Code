@@ -1,0 +1,12 @@
+Security-as-Code has been installed.
+
+1. Ensure the referenced Secret exists and contains APPSEC_DATABASE_URL and billing credentials.
+2. The pre-install/pre-upgrade hook ran the schema migration. Verify with:
+   kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "appsec.fullname" . }}-api -- python -m appsec.manage verify
+3. Open https://{{ (first .Values.ingress.hosts).host }} and sign in through the configured OIDC provider.
+4. Grant the first platform administrator out of band:
+   kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "appsec.fullname" . }}-api -- python -m appsec.manage grant-platform --subject <oidc-subject>
+5. Billing remains a sandbox provider. Do not enable real payment credentials.
+
+Upgrade: changes apply with `helm upgrade`; migrations run as a hook and are checksum-verified.
+Rollback: `helm rollback {{ .Release.Name }} <revision>` restores images/config. Migrations are forward-only; restore the database snapshot taken before the upgrade if a rollback crosses a schema change.

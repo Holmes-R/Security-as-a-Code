@@ -74,6 +74,9 @@ class Settings:
     ai_model: str = "gpt-4o"
     ai_api_key: str = field(default="", repr=False)
     ai_request_timeout: int = 30
+    saas_enabled: bool = False
+    billing_provider: str = "mock"
+    billing_url: str = ""
     auto_migrate: bool = True
     pool_size: int = 8
     pool_timeout: int = 5
@@ -113,9 +116,15 @@ class Settings:
             "ai_provider": "APPSEC_AI_PROVIDER",
             "ai_model": "APPSEC_AI_MODEL",
             "ai_api_key": "APPSEC_AI_API_KEY",
+            "billing_provider": "APPSEC_BILLING_PROVIDER",
+            "billing_url": "APPSEC_BILLING_URL",
         }.items():
             if key in env:
                 values[field_name] = env[key]
+        raw_saas = env.get("APPSEC_SAAS_ENABLED", "false")
+        if raw_saas not in ("true", "false"):
+            raise ConfigurationError("APPSEC_SAAS_ENABLED: expected true/false")
+        values["saas_enabled"] = raw_saas == "true"
         raw_ai = env.get("APPSEC_AI_ENABLED", "false")
         if raw_ai not in ("true", "false"):
             raise ConfigurationError("APPSEC_AI_ENABLED: expected true/false")
@@ -195,6 +204,29 @@ class Settings:
                 raise ConfigurationError(
                     "run migrations separately in staging/production"
                 )
+            if self.saas_enabled and self.billing_provider == "mock":
+                raise ConfigurationError(
+                    "sandbox billing provider required outside development"
+                )
+            if self.billing_provider not in {
+                "mock",
+                "sandbox-gateway",
+                "stripe-test",
+            }:
+                raise ConfigurationError("unsupported billing provider")
+            if self.billing_provider != "mock":
+                parsed = urlparse(self.billing_url)
+                if (
+                    parsed.scheme != "https"
+                    or not parsed.hostname
+                    or parsed.username
+                    or parsed.password
+                ):
+                    raise ConfigurationError(
+                        "HTTPS billing endpoint without embedded credentials required"
+                    )
+                if self.saas_enabled and not secret("APPSEC_BILLING_WEBHOOK_SECRET"):
+                    raise ConfigurationError("billing webhook secret required")
             if any(
                 marker in self.database_url
                 for marker in ["local-database-only", "localhost:", "@db/appsec"]

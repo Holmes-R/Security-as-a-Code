@@ -109,6 +109,7 @@ def subject(request: Request):
     global _jwks
     # oauth2-proxy supplies its validated access token. Revalidate it independently.
     token = request.headers.get('x-forwarded-access-token','')
+    if not token and request.headers.get('authorization','').startswith('Bearer '):token=request.headers['authorization'][7:]
     if not token: raise HTTPException(401,'sign in required')
     try:
         if _jwks is None: _jwks = jwt.PyJWKClient(current_settings().oidc_jwks_url)
@@ -222,7 +223,7 @@ def upload(body: dict,request: Request,conn=Depends(db)):
     if not auth.startswith('Bearer '): raise HTTPException(401,'CI credential required')
     hashed=hashlib.sha256(auth[7:].encode()).hexdigest()
     # Serialize uploads and revocation using the credential row lock.
-    row=conn.execute('SELECT c.repo_id,r.identity,c.id,a.org_id FROM ci_credentials c JOIN repositories r ON r.id=c.repo_id JOIN applications a ON a.id=r.app_id WHERE token_hash=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE OF c',(hashed,)).fetchone()
+    row=conn.execute('SELECT c.repo_id,r.identity,c.id,a.org_id FROM ci_credentials c JOIN repositories r ON r.id=c.repo_id JOIN applications a ON a.id=r.app_id WHERE token_hash=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) AND \'runs:submit\'=ANY(c.scopes) FOR UPDATE OF c',(hashed,)).fetchone()
     if not row: raise HTTPException(401,'invalid or revoked CI credential')
     started=time.perf_counter()
     try:
@@ -350,13 +351,13 @@ async def bad_request(request, exc):
 @app.post('/api/v1/repositories/{repo}/credentials/{credential_id}/rotate',status_code=201)
 def rotate(repo: str,credential_id: str,user=Depends(subject),conn=Depends(db)):
     repo=identifier(repo);repository(conn,user,repo,'manage')
-    row=conn.execute('SELECT id,name,expires_at FROM ci_credentials WHERE id=%s AND repo_id=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE',(identifier(credential_id),repo)).fetchone()
+    row=conn.execute('SELECT id,name,expires_at,scopes FROM ci_credentials WHERE id=%s AND repo_id=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE',(identifier(credential_id),repo)).fetchone()
     if not row: raise HTTPException(404,'active credential unavailable')
     conn.execute('UPDATE ci_credentials SET revoked_at=now() WHERE id=%s',(credential_id,))
     org,_=repository(conn,user,repo,'manage')
     audit_event(conn,org,user,'service_identity.rotated',credential_id)
     created=credential(repo,user,conn)
-    conn.execute('UPDATE ci_credentials SET name=%s,expires_at=%s WHERE id=%s',(row[1],row[2],created['id']))
+    conn.execute('UPDATE ci_credentials SET name=%s,expires_at=%s,scopes=%s WHERE id=%s',(row[1],row[2],row[3],created['id']))
     return created
 
 
@@ -437,3 +438,21 @@ app.include_router(ai_router)
 from .cloud_api import router as cloud_router
 
 app.include_router(cloud_router)
+
+from .developer_api import router as developer_router
+from .public_contract import PublicContract
+
+app.include_router(developer_router)
+app.add_middleware(PublicContract)
+
+from .plugin_api import router as plugin_router
+
+app.include_router(plugin_router)
+
+from .saas_api import router as saas_router
+
+app.include_router(saas_router)
+
+from .public_contract import install_openapi
+
+install_openapi(app)

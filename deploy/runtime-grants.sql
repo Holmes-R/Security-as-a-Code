@@ -25,3 +25,9 @@ GRANT UPDATE ON ai_organization_settings TO appsec_runtime;
 
 GRANT INSERT ON cloud_accounts,cloud_snapshots,cloud_policies,cloud_evaluations,cloud_baselines,cloud_mappings,cloud_changes TO appsec_runtime;
 GRANT UPDATE ON cloud_accounts,cloud_changes TO appsec_runtime;
+
+GRANT INSERT ON api_idempotency,plugin_versions,plugin_history TO appsec_runtime;
+GRANT UPDATE ON plugin_versions TO appsec_runtime;
+
+GRANT INSERT ON saas_plans,saas_tenants,saas_workspaces,saas_signup,saas_usage,saas_storage,saas_notifications,saas_billing_commands,saas_billing_events,saas_invoices,saas_support,saas_incidents TO appsec_runtime;
+GRANT UPDATE ON saas_tenants,saas_invoices,saas_support TO appsec_runtime;

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 1,
+  "name": "sample-evidence-importer",
+  "version": "1.0.0",
+  "publisher": "Local examples",
+  "description": "Synthetic declarative example; no external access.",
+  "kind": "evidence_importer",
+  "required_capabilities": [
+    "evidence:normalize"
+  ],
+  "compatibility": "appsec-plugin/1",
+  "configuration_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "payload": {},
+  "integrity": "afdcfc3238b11269ee603069a6b93c52cd6b8b15aaef4eb1be795e21c19978db"
+}

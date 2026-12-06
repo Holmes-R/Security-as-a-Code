@@ -30,6 +30,8 @@ services:
       OIDC_JWKS_URL: http://identity:8080/realms/appsec/protocol/openid-connect/certs
       OIDC_CLIENT_ID: appsec-local
       APPSEC_INTEGRATIONS_FILE: /etc/appsec/integrations.json
+      APPSEC_SAAS_ENABLED: ${APPSEC_SAAS_ENABLED:-false}
+      APPSEC_BILLING_PROVIDER: ${APPSEC_BILLING_PROVIDER:-mock}
     volumes: [./deploy/integrations.local.json:/etc/appsec/integrations.json:ro, local_repositories:/repos]
     depends_on:
       db: {condition: service_healthy}

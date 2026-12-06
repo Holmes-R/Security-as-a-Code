@@ -1,0 +1,20 @@
+{
+  "manifest_version": 1,
+  "name": "sample-report-exporter",
+  "version": "1.0.0",
+  "publisher": "Local examples",
+  "description": "Synthetic declarative example; no external access.",
+  "kind": "report_exporter",
+  "required_capabilities": [
+    "report:export"
+  ],
+  "compatibility": "appsec-plugin/1",
+  "configuration_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "payload": {},
+  "integrity": "5a47a295264a199875c1d877684bca5a95005b8e62bc6984c2661cf73f14d5f4"
+}

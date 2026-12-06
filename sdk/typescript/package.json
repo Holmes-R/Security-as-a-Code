@@ -1,0 +1,7 @@
+{
+  "name":"@appsec/sdk","version":"0.1.0","type":"module",
+  "description":"Security-as-Code API v1 client","engines":{"node":">=18"},
+  "exports":{".":{"types":"./dist/client.d.ts","import":"./dist/client.js"}},
+  "files":["dist"],"scripts":{"test":"node --test tests/*.mjs"},
+  "license":"UNLICENSED"
+}

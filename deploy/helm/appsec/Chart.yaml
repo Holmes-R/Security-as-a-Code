@@ -1,0 +1,9 @@
+apiVersion: v2
+name: appsec
+description: Security-as-Code platform (API, web, workers, migrations)
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.25.0-0"
+maintainers:
+  - name: Security-as-Code

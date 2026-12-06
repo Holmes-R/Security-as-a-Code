@@ -94,3 +94,21 @@ test('cloud inventory drills into sanitized evidence with explicit coverage deno
  await expect(page.getByRole('cell',{name:'fail',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Approve change review',exact:true})).toHaveCount(0);
 });
+
+test('developer registry keeps pending plugins disabled and auditor read-only',async({page})=>{
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  const value=path.endsWith('/me')?{subject:'auditor',organizations:[{id:'org',name:'Synthetic',role:'auditor'}]}:
+   path.endsWith('/plugins')?{items:[{id:'plugin',name:'sample-notification',version:'1.0.0',state:'pending',enabled:false}],next_offset:null,limit:50}:
+   path.endsWith('/plugins/plugin')?{manifest:{name:'sample-notification',required_capabilities:['notification:local']},state:'pending',enabled:false,compatible:true}:[];
+  await route.fulfill({json:value});
+ });
+ await page.goto('/');
+ await page.getByRole('button',{name:'Developer platform',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Organization plugin registry'})).toBeVisible();
+ await expect(page.getByText('pending · Disabled')).toBeVisible();
+ await page.getByRole('button',{name:'Inspect sample-notification'}).click();
+ await expect(page.getByRole('heading',{name:'Selected plugin'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Register disabled plugin'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Record exact-version review'})).toHaveCount(0);
+});

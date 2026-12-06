@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: appsec-migrate
+  namespace: appsec
+  labels: {app.kubernetes.io/name: appsec-migrate, app.kubernetes.io/part-of: security-as-code}
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: appsec-migrate}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: appsec
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: ghcr.io/example/appsec-api:1.0.0
+          command: ["python", "-m", "appsec.manage", "migrate"]
+          envFrom:
+            - configMapRef: {name: appsec-config}
+            - secretRef: {name: appsec-secrets}
+          env:
+            - {name: APPSEC_ENV, value: production}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}

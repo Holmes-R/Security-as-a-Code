@@ -127,3 +127,28 @@ Import authorized sanitized AWS, Azure, Google Cloud and Kubernetes exports. Run
 .venv/bin/python scripts/demo-cloud.py
 ~~~
 Or select Cloud governance in the local dashboard. Decisions describe inspected exports; the platform performs no direct cloud changes. [Setup, contracts and verification](docs/milestone-12.md).
+
+## Developer platform
+
+Use the [developer portal](docs/developer/README.md) for API v1, Python/TypeScript SDKs, plugin development and local VS Code tooling. Build packages without publishing:
+~~~bash
+bash scripts/check-developer.sh
+~~~
+The dashboard's Developer platform screen manages independently reviewed, disabled-by-default declarative plugins. [Implementation and verification](docs/milestone-13.md).
+
+## SaaS and enterprise deployment
+
+Enable the commercial layer with `APPSEC_SAAS_ENABLED=true`. Signup, plans/entitlements, usage
+metering, sandbox billing, the customer portal and the platform administration portal are available
+in the dashboard. Billing is sandbox-only (`mock`, `sandbox-gateway`, `stripe-test`); no real payment
+is processed.
+~~~bash
+# Disposable PostgreSQL verification: unit + DB tests, demo and release checks
+bash scripts/check-saas.sh
+~~~
+Hosted and self-hosted installations share the same images and migrations. Self-hosted manifests are
+in `deploy/kubernetes/` and the Helm chart in `deploy/helm/appsec/`; use
+[docs/runbooks/upgrade-rollback.md](docs/runbooks/upgrade-rollback.md) before upgrading. Customer help
+is in [docs/customer/README.md](docs/customer/README.md), API/extension details in
+[docs/developer/saas.md](docs/developer/saas.md), and the full report in
+[docs/milestone-14.md](docs/milestone-14.md).

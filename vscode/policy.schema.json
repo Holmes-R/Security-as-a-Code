@@ -1,0 +1,517 @@
+{
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "application",
+        "controls"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "application": {
+          "type": "string"
+        },
+        "controls": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "secrets.no_findings"
+          ],
+          "properties": {
+            "secrets.no_findings": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mandatory",
+                "scope"
+              ],
+              "properties": {
+                "mandatory": {
+                  "const": true
+                },
+                "scope": {
+                  "const": "committed-tree"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "application",
+        "controls"
+      ],
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "application": {
+          "type": "string"
+        },
+        "controls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "secrets.no_findings": {
+              "type": "object",
+              "properties": {
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "const": "committed-tree"
+                },
+                "parameters": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mandatory",
+                "scope",
+                "parameters"
+              ],
+              "additionalProperties": false
+            },
+            "semgrep.severity_threshold": {
+              "type": "object",
+              "properties": {
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "const": "committed-tree"
+                },
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "threshold": {
+                      "enum": [
+                        "info",
+                        "warning",
+                        "error"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "threshold"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mandatory",
+                "scope",
+                "parameters"
+              ],
+              "additionalProperties": false
+            },
+            "django.hsts": {
+              "type": "object",
+              "properties": {
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "const": "committed-tree"
+                },
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "min_seconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "settings_path": {
+                      "type": "string",
+                      "pattern": "^(?!/)(?!\\.\\.(?:/|$))(?!.*\\/\\.\\.(?:/|$))[A-Za-z0-9_./-]+\\.py$",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "min_seconds",
+                    "settings_path"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mandatory",
+                "scope",
+                "parameters"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "minProperties": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 3
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,100}$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "level": {
+          "enum": [
+            "organization",
+            "business_unit",
+            "team",
+            "application",
+            "environment"
+          ]
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "owner": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "uniqueItems": true,
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "description",
+            "owner",
+            "tags"
+          ],
+          "additionalProperties": false
+        },
+        "selectors": {
+          "type": "object",
+          "properties": {
+            "applications": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "uniqueItems": true,
+              "maxItems": 100
+            },
+            "environments": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "uniqueItems": true,
+              "maxItems": 100
+            },
+            "business_units": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "uniqueItems": true,
+              "maxItems": 100
+            },
+            "teams": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "uniqueItems": true,
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "applications",
+            "environments",
+            "business_units",
+            "teams"
+          ],
+          "additionalProperties": false,
+          "description": "Exact selector values or a literal *. Empty lists select nothing. Dimensions are ANDed."
+        },
+        "controls": {
+          "type": "object",
+          "properties": {
+            "secrets.no_findings": {
+              "type": "object",
+              "properties": {
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "const": "committed-tree"
+                },
+                "parameters": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "gitleaks.v1"
+                    },
+                    "scanner_versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "uniqueItems": true,
+                      "maxItems": 100
+                    },
+                    "ruleset_versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "uniqueItems": true,
+                      "maxItems": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "scanner_versions",
+                    "ruleset_versions"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mandatory",
+                "scope",
+                "parameters",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "semgrep.severity_threshold": {
+              "type": "object",
+              "properties": {
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "const": "committed-tree"
+                },
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "threshold": {
+                      "enum": [
+                        "info",
+                        "warning",
+                        "error"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "threshold"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "semgrep.v2"
+                    },
+                    "scanner_versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "uniqueItems": true,
+                      "maxItems": 100
+                    },
+                    "ruleset_versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "uniqueItems": true,
+                      "maxItems": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "scanner_versions",
+                    "ruleset_versions"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mandatory",
+                "scope",
+                "parameters",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "django.hsts": {
+              "type": "object",
+              "properties": {
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "const": "committed-tree"
+                },
+                "parameters": {
+                  "type": "object",
+                  "properties": {
+                    "min_seconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "settings_path": {
+                      "type": "string",
+                      "pattern": "^(?!/)(?!\\.\\.(?:/|$))(?!.*\\/\\.\\.(?:/|$))[A-Za-z0-9_./-]+\\.py$",
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "min_seconds",
+                    "settings_path"
+                  ],
+                  "additionalProperties": false
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "const": "django-static.v2"
+                    },
+                    "scanner_versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "uniqueItems": true,
+                      "maxItems": 100
+                    },
+                    "ruleset_versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "uniqueItems": true,
+                      "maxItems": 100
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "scanner_versions",
+                    "ruleset_versions"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mandatory",
+                "scope",
+                "parameters",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "evaluation": {
+          "type": "object",
+          "properties": {
+            "unknown": {
+              "const": "block"
+            },
+            "mode": {
+              "const": "all"
+            }
+          },
+          "required": [
+            "unknown",
+            "mode"
+          ],
+          "additionalProperties": false,
+          "description": "Evaluate every control; missing or unknown evidence blocks mandatory controls. Optional controls remain informative."
+        },
+        "exception_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "uniqueItems": true,
+          "maxItems": 100,
+          "description": "References select independently trusted approvals; references alone grant no waiver."
+        }
+      },
+      "required": [
+        "version",
+        "id",
+        "revision",
+        "level",
+        "metadata",
+        "selectors",
+        "controls",
+        "evaluation",
+        "exception_refs"
+      ],
+      "additionalProperties": false,
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "https://appsec.local/schemas/policy-v3.json",
+      "title": "Security-as-Code policy v3"
+    }
+  ]
+}

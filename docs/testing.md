@@ -68,3 +68,19 @@ Enterprise tests inject MockTransport for all connectors, errors and duplicate c
 ## Cloud governance
 
 tests/test_cloud.py covers normalized contracts, integrity, expiry boundaries, policy-bound provider judgments, account isolation, IaC associations, history, reports and review/verification. Optional PostgreSQL tests cover migrations/import/history/immutability. The operations browser suite includes inventory-to-evidence navigation. Latest regression: 116 discovered, 99 passed, 17 prerequisite skips. Database/browser execution remains blocked locally; see [milestone-12.md](milestone-12.md).
+
+## Developer platform
+
+scripts/check-developer.sh runs regression, lint, Python compilation, generated OpenAPI export, TypeScript compilation, seven Node SDK/extension tests, frontend build, plugin demos and local package builds. Latest Python suite: 127 discovered, 109 passed, 18 prerequisite skips. Tests include SDK-to-handler contracts and actual CLI validation; a real hosted HTTP check, PostgreSQL migration/concurrency, browser workflow and installed VS Code testing remain unverified locally. See [milestone-13.md](milestone-13.md).
+
+## SaaS commercialization
+
+`tests/test_saas.py` covers plan/entitlement models, pure lifecycle logic, billing provider
+selection and signature handling, and PostgreSQL integration for signup idempotency, usage
+idempotency/quotas, plan changes, webhook replay, immutability and platform endpoints.
+`scripts/check-saas.sh` runs Ruff, compilation, the SaaS suite, the frontend build, migration
+verification, the synthetic demo and release checks against a disposable PostgreSQL. Added contract
+tests assert the disabled-capability response and the registered route set. Latest full regression:
+147 discovered, 145 passed, 2 prerequisite skips (OPA/Gitleaks). The synthetic demo and backup
+restore were verified against PostgreSQL 16. Kubernetes/Helm templates were parsed but not applied to
+a cluster. See [milestone-14.md](milestone-14.md).

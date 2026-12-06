@@ -1,0 +1,87 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "manifest_version": {
+      "const": 1,
+      "title": "Manifest Version",
+      "type": "integer"
+    },
+    "name": {
+      "pattern": "^[a-z][a-z0-9.-]{1,79}$",
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "title": "Version",
+      "type": "string"
+    },
+    "publisher": {
+      "pattern": "^[A-Za-z0-9_. -]{1,100}$",
+      "title": "Publisher",
+      "type": "string"
+    },
+    "description": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "evidence_importer",
+        "policy_template",
+        "compliance_mapping",
+        "report_exporter",
+        "notification",
+        "dashboard"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "required_capabilities": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 1,
+      "minItems": 1,
+      "title": "Required Capabilities",
+      "type": "array"
+    },
+    "compatibility": {
+      "const": "appsec-plugin/1",
+      "title": "Compatibility",
+      "type": "string"
+    },
+    "configuration_schema": {
+      "additionalProperties": true,
+      "title": "Configuration Schema",
+      "type": "object"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    },
+    "integrity": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Integrity",
+      "type": "string"
+    }
+  },
+  "required": [
+    "manifest_version",
+    "name",
+    "version",
+    "publisher",
+    "description",
+    "kind",
+    "required_capabilities",
+    "compatibility",
+    "configuration_schema",
+    "payload",
+    "integrity"
+  ],
+  "title": "PluginManifest",
+  "type": "object"
+}

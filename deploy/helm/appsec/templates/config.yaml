@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "appsec.fullname" . }}-config
+  labels: {{- include "appsec.labels" . | nindent 4 }}
+data:
+{{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
+---
+{{- if not .Values.existingSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "appsec.fullname" . }}-secrets
+  labels: {{- include "appsec.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+{{- range $key, $value := .Values.secrets }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
+{{- end }}
+---
+{{- if .Values.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "appsec.serviceAccountName" . }}
+  labels: {{- include "appsec.labels" . | nindent 4 }}
+  {{- with .Values.serviceAccount.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: false
+{{- end }}

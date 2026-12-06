@@ -23,6 +23,16 @@ Reviewed 4 December 2026. Each classification covers the local M1–M4 contract 
 | 17. Verification workflows | Complete and verified | Local Git tests require fresh merged-revision evidence and retain open findings after failed verification. |
 | 18. Background jobs | Complete and verified | `test_schedule_rollback_and_retry` interrupts a write, verifies transaction rollback and retries twice with one persisted observation. |
 
+## Milestone 14 — SaaS commercialization
+
+Tenant lifecycle, versioned plans/entitlements, idempotent usage metering, sandbox billing, customer
+and platform administration portals, Kubernetes/Helm packaging and release engineering are
+implemented. Migration 013 applies cleanly (versions 1–13). The full suite is 147 tests: 145 passed
+and 2 prerequisite skips (OPA/Gitleaks binaries absent); `tests/test_saas.py` runs 20 tests against
+PostgreSQL. The synthetic lifecycle and backup/restore were verified on PostgreSQL 16. Kubernetes/Helm
+templates were parsed but not applied to a cluster; real Stripe/OIDC and live payment events remain
+externally unverified. See [milestone-14.md](milestone-14.md).
+
 ## Integration changes
 
 Run history now uses timestamp ordering and a stable ID tiebreaker, server-side gate filtering and pagination. Application counts come from hosted runs. Dashboard responses are keyed to the active view. Posture findings open their original run and verification evidence. The worker isolates schedule failures and retries after rollback. Database outages surface as HTTP 503, while liveness remains independent of storage.
@@ -56,3 +66,7 @@ Implemented the optional advisory provider boundary, organization opt-in/budgets
 ## Multi-cloud governance
 
 Implemented AWS/Azure/GCP/Kubernetes account registrations, versioned sanitized exports/schemas, deterministic assessments, immutable history, baselines/drift, partial framework mappings, change review/verification and dashboard/reports. Synthetic four-provider verification passed. Native collectors/direct writes are not included; database/browser/live exporter qualification remains unverified. See [milestone-12.md](milestone-12.md).
+
+## Developer platform
+
+Implemented the additive API facade/error contract, scoped service reads, keyed creation commands, Python/TypeScript clients, generated OpenAPI types, reviewed declarative plugin registry, six samples, developer screen/reference and local VS Code extension. Local builds and contract tests pass; real database/HTTP/browser/editor qualification remains open. See [milestone-13.md](milestone-13.md) for exact scope, artifacts and limitations.

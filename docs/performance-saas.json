@@ -1,0 +1,49 @@
+{
+  "observed_at": "2026-12-06T06:05:39.339395+00:00",
+  "database": "PostgreSQL 16 (disposable)",
+  "usage_accounting": {
+    "name": "500 idempotent usage events",
+    "seconds": 1.4647,
+    "result": {
+      "events": 500,
+      "per_second": 341
+    }
+  },
+  "duplicate_requests": {
+    "name": "20 duplicate signups",
+    "seconds": 0.0744,
+    "result": {
+      "duplicates": 20,
+      "seconds": 0.0289
+    }
+  },
+  "large_history": {
+    "name": "2000-row usage history",
+    "seconds": 0.138,
+    "result": {
+      "rows": 2000,
+      "first_page_ms": 4.5,
+      "deep_page_ms": 3.7
+    }
+  },
+  "concurrent_signups": {
+    "name": "40 concurrent signups",
+    "seconds": 0.2935,
+    "result": {
+      "requests": 40,
+      "concurrency": 8,
+      "seconds": 0.2934,
+      "per_second": 136,
+      "p50_ms": 31.54,
+      "max_ms": 41.88
+    }
+  },
+  "subscription_idempotency": {
+    "name": "subscription replay",
+    "seconds": 0.032,
+    "result": {
+      "duplicates": 20,
+      "seconds": 0.032
+    }
+  }
+}

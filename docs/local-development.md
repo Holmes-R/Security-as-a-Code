@@ -83,3 +83,23 @@ Run the offline fixture demonstration with:
 bash scripts/local.sh start
 ~~~
 Open http://localhost:4180 and select Cloud governance. Development applies migration 011; production must migrate and reapply runtime grants. Use sanitized imports or local mock providers. See [milestone-12.md](milestone-12.md) for commands and fixture expiry.
+
+## SDKs, plugins and editor tooling
+
+Run bash scripts/check-developer.sh to verify/build local SDK and VSIX packages, and .venv/bin/python scripts/demo-plugins.py for the offline sample extensions. Start the normal stack and select Developer platform; development applies migration 012. A different approver must review a registered plugin before a manager can enable it. [Developer portal](developer/README.md) includes SDK installation and the localhost-only hosted smoke command.
+
+## SaaS and billing
+
+Enable the commercial layer for the API:
+
+~~~bash
+export APPSEC_SAAS_ENABLED=true
+export APPSEC_BILLING_PROVIDER=mock
+docker compose up --build -d
+~~~
+
+Sign in and create an organization from the welcome panel, or open **Customer portal** /
+**Platform admin**. Usage metering, plans and invoices use migration 013. Billing is sandbox-only;
+never set a live payment key. Run the database-backed gate with
+`APPSEC_TEST_DATABASE_URL=... bash scripts/check-saas.sh`, or the synthetic lifecycle with
+`.venv/bin/python scripts/demo-saas.py`. See [milestone-14.md](milestone-14.md).

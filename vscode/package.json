@@ -1,0 +1,20 @@
+{
+  "name":"appsec-governance","displayName":"Security-as-Code Governance","version":"0.1.0",
+  "publisher":"appsec-local","description":"Local policy authoring and deterministic CLI previews",
+  "engines":{"vscode":"^1.85.0"},"main":"./extension.cjs",
+  "activationEvents":["onLanguage:yaml"],"categories":["Linters"],
+  "capabilities":{"untrustedWorkspaces":{"supported":"limited","description":"CLI commands are disabled until workspace trust is granted."}},
+  "extensionDependencies":["redhat.vscode-yaml"],
+  "contributes":{
+    "yamlValidation":[{"fileMatch":["appsec.yaml","appsec.yml"],"url":"./policy.schema.json"}],
+    "commands":[
+      {"command":"appsec.validate","title":"AppSec: Validate Policy"},
+      {"command":"appsec.preview","title":"AppSec: Preview Effective Policy"},
+      {"command":"appsec.diff","title":"AppSec: Compare Policy Versions"},
+      {"command":"appsec.results","title":"AppSec: Open Evaluation Result"},
+      {"command":"appsec.documentation","title":"AppSec: Policy Documentation"}
+    ],
+    "configuration":{"title":"AppSec","properties":{"appsec.executable":{"type":"string","default":"appsec","scope":"machine","description":"Locally installed appsec CLI. Workspace overrides are ignored."}}}
+  },
+  "license":"UNLICENSED"
+}

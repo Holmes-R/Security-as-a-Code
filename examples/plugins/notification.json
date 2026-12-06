@@ -1,0 +1,20 @@
+{
+  "manifest_version": 1,
+  "name": "sample-notification",
+  "version": "1.0.0",
+  "publisher": "Local examples",
+  "description": "Synthetic declarative example; no external access.",
+  "kind": "notification",
+  "required_capabilities": [
+    "notification:local"
+  ],
+  "compatibility": "appsec-plugin/1",
+  "configuration_schema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+  },
+  "payload": {},
+  "integrity": "7b51a7db7872fa309e727ae2626de55e1552340820a4f0b3c5c294dfc3351a07"
+}
