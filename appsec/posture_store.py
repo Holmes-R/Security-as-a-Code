@@ -18,6 +18,12 @@ def save(conn,repo,environment,state):
             if prior[0]!=observation:raise InputError('immutable observation conflict')
             continue
         internal=str(uuid.uuid5(uuid.NAMESPACE_URL,str(repo)+':'+environment+':'+rid))
+        from . import saas
+        from .core import canonical
+
+        saas.ensure(conn,org)
+        saas.consume(conn,org,"evaluations","evaluation.completed:"+internal)
+        saas.storage(conn,org,"run:"+internal,canonical(dict(run,run_id=internal)))
         ingest(conn,dict(run,run_id=internal))
         conn.execute('INSERT INTO hosted_runs VALUES (%s,%s,%s)',(repo,'scheduled-'+rid,internal))
         conn.execute('INSERT INTO posture_observations VALUES (%s,%s,%s,%s)',(repo,environment,rid,Jsonb(observation)))

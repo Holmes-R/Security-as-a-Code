@@ -23,6 +23,9 @@ stopping = False
 def process_schedule(repo, environment, fence=None):
     cfg = current_settings()
     with connect(cfg.database_url) as conn:
+        from .saas import repository_guard
+
+        repository_guard(conn, repo)
         row = conn.execute(
             "SELECT state,integration FROM posture_schedules WHERE repo_id=%s AND environment=%s FOR UPDATE SKIP LOCKED",
             (repo, environment),

@@ -103,3 +103,6 @@ Sign in and create an organization from the welcome panel, or open **Customer po
 never set a live payment key. Run the database-backed gate with
 `APPSEC_TEST_DATABASE_URL=... bash scripts/check-saas.sh`, or the synthetic lifecycle with
 `.venv/bin/python scripts/demo-saas.py`. See [milestone-14.md](milestone-14.md).
+
+
+SaaS usage enforcement applies to API and worker processes when APPSEC_SAAS_ENABLED=true. Existing organizations must be provisioned before product use; billing/export recovery remains available. The demo requires APPSEC_TEST_DATABASE_URL and labels remediation verification as a separate required check.

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from psycopg import OperationalError, errors
 from psycopg.types.json import Jsonb
 
-from . import iam
+from . import iam, saas
 from .audit import record as audit_event
 from .config import Settings, activate, current_settings
 from .core import InputError, canonical, fields, target
@@ -65,6 +65,7 @@ app = FastAPI(title='Security-as-Code', version='3', lifespan=lifespan)
 @app.middleware('http')
 async def safe_logging(request, call_next):
     request_id=str(uuid.uuid4());context_token=correlation_id.set(request_id)
+    usage_token=saas.http_usage_id.set(request_id)
     parent=request.headers.get('traceparent','')
     match=re.fullmatch(r'00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}',parent)
     trace_context=trace_id.set(match.group(1) if match and int(match.group(1),16) and int(match.group(2),16) else uuid.uuid4().hex)
@@ -94,7 +95,7 @@ async def safe_logging(request, call_next):
         response.headers['Cache-Control']='no-store'
         response.headers['X-Content-Type-Options']='nosniff'
         return response
-    finally:correlation_id.reset(context_token);trace_id.reset(trace_context)
+    finally:correlation_id.reset(context_token);trace_id.reset(trace_context);saas.http_usage_id.reset(usage_token)
 
 
 @app.exception_handler(InputError)
@@ -122,9 +123,12 @@ def subject(request: Request):
 
 def access(conn, user, org, permission='read'):
     row = conn.execute('SELECT role FROM memberships WHERE org_id=%s AND subject=%s',(org,user)).fetchone()
-    if row and iam.allowed(row[0],permission):return row[0]
-    if iam.platform_admin(conn,user):return 'platform_admin'
-    raise HTTPException(403,'organization permission required')
+    role = row[0] if row and iam.allowed(row[0],permission) else None
+    if role is None and iam.platform_admin(conn,user):role = 'platform_admin'
+    if role is None:raise HTTPException(403,'organization permission required')
+    saas.ensure(conn,org,write=permission!='read')
+    saas.api_usage(conn,org)
+    return role
 
 
 def repository(conn, user, repo, permission='read'):
@@ -225,6 +229,8 @@ def upload(body: dict,request: Request,conn=Depends(db)):
     # Serialize uploads and revocation using the credential row lock.
     row=conn.execute('SELECT c.repo_id,r.identity,c.id,a.org_id FROM ci_credentials c JOIN repositories r ON r.id=c.repo_id JOIN applications a ON a.id=r.app_id WHERE token_hash=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) AND \'runs:submit\'=ANY(c.scopes) FOR UPDATE OF c',(hashed,)).fetchone()
     if not row: raise HTTPException(401,'invalid or revoked CI credential')
+    saas.ensure(conn,row[3])
+    saas.api_usage(conn,row[3])
     started=time.perf_counter()
     try:
         with span('ci_evaluation',current_settings().trace_endpoint):validate_run(body)
@@ -242,6 +248,7 @@ def upload(body: dict,request: Request,conn=Depends(db)):
     saved=dict(body,run_id=internal)
     try: ingest(conn,saved)
     except InputError: raise HTTPException(409,'run ID conflicts with stored content') from None
+    saas.storage(conn,row[3],'run:'+internal,canonical(saved))
     conn.execute('INSERT INTO hosted_runs VALUES (%s,%s,%s) ON CONFLICT DO NOTHING',(rid,external,internal))
     audit_event(conn,row[3],'service:'+str(row[2]),'evaluation.completed',internal,gate=body['decision']['gate'],version=body['version'])
     return {'repository_id':rid,'run_id':external,'gate':body['decision']['gate']}
@@ -363,6 +370,7 @@ def rotate(repo: str,credential_id: str,user=Depends(subject),conn=Depends(db)):
 
 @app.post('/api/v1/organizations',status_code=201)
 def organization_create(body: dict,user=Depends(subject),conn=Depends(db)):
+    if saas.enabled():raise HTTPException(409,'use SaaS signup or platform provisioning')
     fields(body,['name'],'organization')
     if type(body['name']) is not str or not re.fullmatch(r'[A-Za-z0-9_. -]{1,100}',body['name']): raise HTTPException(422,'invalid organization name')
     if current_settings().environment in ('staging','production') and not iam.platform_admin(conn,user):raise HTTPException(403,'platform administrator required')
@@ -382,7 +390,7 @@ def memberships(org: str,user=Depends(subject),conn=Depends(db)):
 
 @app.put('/api/v1/orgs/{org}/memberships')
 def membership_update(org: str,body: dict,user=Depends(subject),conn=Depends(db)):
-    org=identifier(org);role=access(conn,user,org)
+    org=identifier(org);role=access(conn,user,org,'members')
     if not iam.allowed(role,'members'): raise HTTPException(403,'administrator required')
     fields(body,['subject','role'],'membership')
     if type(body['subject']) is not str or not re.fullmatch(r'[A-Za-z0-9_.:@|-]{1,200}',body['subject']) or body['role'] not in iam.ORG_ROLES: raise HTTPException(422,'invalid membership')

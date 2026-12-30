@@ -198,7 +198,8 @@ def due_reports(conn):
             with conn.transaction():
                 duration=instant(filters['end'])-instant(filters['start']);filters=dict(filters,start=(slot-duration).isoformat(),end=slot.isoformat())
                 snapshot=collect(conn,owner,str(org),Filters(**filters))
-                conn.execute('INSERT INTO analytics_reports(id,org_id,owner,template_id,scheduled_for,body) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT(template_id,scheduled_for) DO NOTHING',(str(uuid.uuid4()),org,owner,identity,slot,Jsonb(snapshot)))
+                saved=conn.execute('INSERT INTO analytics_reports(id,org_id,owner,template_id,scheduled_for,body) VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT(template_id,scheduled_for) DO NOTHING RETURNING id',(str(uuid.uuid4()),org,owner,identity,slot,Jsonb(snapshot))).fetchone()
+                if saved:record(conn,org,owner,'analytics.report_created',str(saved[0]))
                 conn.execute('UPDATE analytics_templates SET next_run=%s WHERE id=%s',(slot+timedelta(hours=hours),identity))
         except HTTPException:
             conn.execute('UPDATE analytics_templates SET next_run=NULL WHERE id=%s',(identity,))

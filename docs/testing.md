@@ -84,3 +84,6 @@ tests assert the disabled-capability response and the registered route set. Late
 147 discovered, 145 passed, 2 prerequisite skips (OPA/Gitleaks). The synthetic demo and backup
 restore were verified against PostgreSQL 16. Kubernetes/Helm templates were parsed but not applied to
 a cluster. See [milestone-14.md](milestone-14.md).
+
+
+New SaaS boundary checks: `.venv/bin/python -m unittest tests.test_saas_operations -v`. Set APPSEC_TEST_DATABASE_URL to an isolated PostgreSQL database for product transaction and HTTP cases. Skips are incomplete qualification; see milestone-14.md.

@@ -1,5 +1,100 @@
 # Milestone 14 — SaaS commercialization and enterprise deployment
 
+
+## Follow-up verification — 30 December 2026
+
+This section supersedes the readiness claims below. The original implementation is present,
+but **commercial release qualification is incomplete**. The earlier demo inserted a synthetic
+verification event; it did not prove remediation or the complete 17-step workflow.
+
+### Changes in this revision
+
+Reused migration 013, tenant/plan APIs, existing portals, audit events, usage ledger and evaluator.
+No public request/response schema, migration, or historical evaluator bundle changed.
+
+- Authorized product access enforces lifecycle; writes lock the tenant before mutation. Closed
+  tenants cannot access product routes. Suspended/expired/past-due tenants retain product reads;
+  customer billing/export remains available for recovery. Legacy organization creation directs
+  SaaS users to provisioning/signup. SaaS-disabled behavior remains unchanged.
+- Successful audit events meter evaluations, AI requests, reports and integration activity in
+  the caller transaction. Application, membership, framework, integration and template mutations
+  enforce current-row gauges. Tenant locking serializes quota checks.
+- CI evaluation usage and sanitized run bytes use the internal repository/run identity, so an
+  identical retry does not add these amounts. Scheduled observations use the same convention;
+  the worker checks tenant lifecycle before contacting its Git provider.
+- API usage counts successful authorized product HTTP transactions once per organization using
+  a server-generated request identity. Failures roll back accounting; administrative recovery,
+  public endpoints, offline evaluation and background invocations are excluded. This is not a
+  count of all network requests.
+- Attachment content, cloud snapshots and sanitized runs are metered at persistence boundaries.
+  AI quota is checked before provider invocation. Evidence submissions/renewals respect the
+  organization's retention interval measured from collection time. Existing data is not deleted.
+- Scheduled reports meter only a newly inserted report; downloading a saved report is not a new
+  report. On-demand compliance report generation counts each successful request.
+- Production web routing accepts APPSEC_API_UPSTREAM, default api:8000 for Compose;
+  plain Kubernetes sets appsec-api:8000 and Helm uses the release-specific Service name.
+  Generated Nginx configuration, pid and temporary files live in /tmp with a writable mount.
+- The synthetic SaaS demo now uses normal CI ingestion twice and the compliance report service.
+  It explicitly labels remediation verification unexercised instead of inserting a false event.
+  It requires APPSEC_TEST_DATABASE_URL, with no production-database fallback.
+
+### Commands and observed outcomes
+
+| Command/check | Observation in this session |
+| --- | --- |
+| `.venv/bin/ruff check appsec tests scripts` | Passed after import fixes |
+| `.venv/bin/python -m compileall -q appsec tests scripts` | Passed |
+| `.venv/bin/python -m unittest tests.test_saas_operations -v` | 6 passed, 3 database cases skipped |
+| `.venv/bin/python -m unittest discover -s tests -v` | Hung at existing TestClient SaaS test; interrupted |
+| Discovery excluding the two TestClient contract tests | 154 run: 127 passed, 27 skipped; not full qualification |
+| `npm --prefix web run build` | TypeScript passed; Vite built 39 modules |
+| `.venv/bin/python scripts/release.py check` | Passed: version 1.0.0, migration 013 |
+| `.venv/bin/python scripts/export-api.py` | No generated contract changes |
+| `sh -n deploy/web-start.sh`; Kubernetes YAML parsing | Passed; no image/cluster startup established |
+| `git diff --check` | Passed |
+| `docker ps` | Docker socket permission denied |
+| `cd web && npx playwright test --config playwright.operations.config.ts --grep 'policy YAML'` | Vite could not bind listener: EPERM |
+
+### Required next verification and remaining limitations
+
+Run `bash scripts/test-postgres.sh` in a Docker-enabled disposable environment, followed by
+`APPSEC_TEST_DATABASE_URL=... bash scripts/check-saas.sh`, `bash scripts/verify-backup.sh`,
+`bash scripts/local.sh demo`, and image/Helm install and upgrade tests. The new DB cases cover
+product quota rollback, upload retry accounting, suspension, HTTP enforcement and tenant isolation;
+they were not executed here. Concurrent quota-limit, downgrade/recovery and complete onboarding
+browser journeys still require qualification. OPA/Gitleaks were unavailable in this session.
+
+Historical evidence bytes are not automatically backfilled on enrollment. Object-store writes
+are not transactional with PostgreSQL; a later DB failure can leave unreferenced content needing
+reconciliation. AI provider calls still hold a transaction; durable reservation/recovery remains
+backlog work. Retention settings do not implement legal-hold-aware deletion. Usage alerts and
+invitations do not send external communications. Policy-template gauges count registered plugin
+versions rather than template use. Workspaces remain organization metadata, not isolation scopes.
+
+The supported configurable billing protocol is the sandbox-gateway contract, with a deterministic
+mock for local tests. The legacy stripe-test class does **not** implement native Stripe subscription
+or webhook contracts; do not point it at Stripe or treat its injected-transport tests as sandbox
+qualification. Real provider credentials, native lifecycle reconciliation and sandbox evidence are
+outstanding. Kubernetes/Helm changes require actual non-root startup, ingress, identity, migration,
+worker and restore checks. No payments, external messages, resources or releases were created.
+
+### Startup
+
+```bash
+export APPSEC_SAAS_ENABLED=true
+export APPSEC_BILLING_PROVIDER=mock
+bash scripts/local.sh
+# http://localhost:4180 — local admin / local-admin
+# Existing organizations require platform-admin provisioning through the SaaS API.
+# New identities may use the welcome/signup workflow.
+```
+
+Production requires external OIDC/TLS, managed PostgreSQL and migration/runtime credentials,
+a configured sandbox gateway and webhook secret, private object storage, monitoring and tested
+recovery. API and workers must share APPSEC_SAAS_ENABLED and tenant configuration. Do not onboard
+paying customers based on this report alone.
+
+
 ## Summary
 
 Milestone 14 extends the existing multi-tenant Security-as-Code application into a deployable SaaS

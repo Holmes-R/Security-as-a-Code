@@ -216,6 +216,9 @@ def ingest(
         if old[1] != body.integrity:
             raise HTTPException(409, "snapshot identity conflict")
         return {"id": str(old[0]), "duplicate": True}
+    from .saas import storage
+
+    storage(conn,org,"cloud:"+account+":"+body.snapshot_id,body.model_dump_json().encode())
     identity = str(uuid.uuid4())
     conn.execute(
         "INSERT INTO cloud_snapshots(id,account_id,snapshot_key,integrity,body,actor) VALUES (%s,%s,%s,%s,%s,%s)",

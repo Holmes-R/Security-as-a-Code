@@ -19,6 +19,9 @@ spec:
       containers:
         - name: web
           image: ghcr.io/example/appsec-web:1.0.0
+          env:
+            - name: APPSEC_API_UPSTREAM
+              value: 'appsec-api:8000'
           ports: [{name: http, containerPort: 8080}]
           resources:
             requests: {cpu: 50m, memory: 64Mi}
@@ -34,9 +37,12 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: ["ALL"]}
           volumeMounts:
+            - {name: tmp, mountPath: /tmp}
             - {name: cache, mountPath: /var/cache/nginx}
             - {name: run, mountPath: /var/run}
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: cache
           emptyDir: {}
         - name: run

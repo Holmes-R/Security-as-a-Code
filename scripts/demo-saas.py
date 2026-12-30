@@ -14,10 +14,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "runs" / "m14" / "demo.json"
-DSN = os.environ.get("APPSEC_TEST_DATABASE_URL") or os.environ.get("APPSEC_DATABASE_URL")
+DSN = os.environ.get("APPSEC_TEST_DATABASE_URL")
 
 if not DSN:
-    print("APPSEC_TEST_DATABASE_URL or APPSEC_DATABASE_URL is required", file=sys.stderr)
+    print("APPSEC_TEST_DATABASE_URL is required", file=sys.stderr)
     raise SystemExit(2)
 
 os.environ["APPSEC_SAAS_ENABLED"] = "true"
@@ -25,13 +25,14 @@ os.environ.setdefault("APPSEC_BILLING_PROVIDER", "mock")
 
 sys.path.insert(0, str(ROOT))
 
-from psycopg.types.json import Jsonb
+
+from starlette.requests import Request
 
 from appsec import billing, hosted, saas, saas_api
 from appsec.adapters import django_source, semgrep_report
 from appsec.core import read_evidence
 from appsec.core import target as make_target
-from appsec.history import connect, ingest
+from appsec.history import connect
 from appsec.migrations import upgrade, verify
 from appsec.milestone2 import make_run, resolve
 
@@ -151,12 +152,10 @@ def main():
         steps.append(("policy", published))
 
         run = synthetic_run(repository, "a" * 40, findings=[1])
-        ingest(conn, run)
-        conn.execute(
-            "INSERT INTO hosted_runs VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
-            (repo, run["run_id"], run["run_id"]),
-        )
-        saas.consume(conn, org, "evaluations", "evaluation:" + run["run_id"])
+        credential = hosted.credential(repo, user=customer, conn=conn)
+        upload_request = Request({"type": "http", "headers": [(b"authorization", ("Bearer " + credential["token"]).encode())]})
+        hosted.upload(run, upload_request, conn)
+        hosted.upload(run, upload_request, conn)  # Retry must not add evaluation usage.
         steps.append(
             (
                 "evaluation",
@@ -220,22 +219,11 @@ def main():
             )
         )
 
-        # Remediation/verification is a domain workflow covered by the milestone 4
-        # suite. Here we record the SaaS-visible verification event without
-        # fabricating a merged revision.
-        conn.execute(
-            "INSERT INTO audit_events(org_id,actor,event,resource,correlation_id,details,outcome) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-            (org, customer, "remediation.verified", repo, "demo", Jsonb({}), "synthetic"),
-        )
-        steps.append(("verification", {"status": "synthetic_domain_event"}))
+        steps.append(("verification", {"status": "not_exercised", "required": "run the separate posture browser workflow"}))
+        from appsec.compliance_api import report
 
-        report_id = str(uuid.uuid4())
-        conn.execute(
-            "INSERT INTO analytics_reports(id,org_id,owner,template_id,scheduled_for,body) VALUES (%s,%s,%s,NULL,NULL,%s)",
-            (report_id, org, customer, Jsonb({"summary": "Synthetic compliance report"})),
-        )
-        saas.consume(conn, org, "reports", "report:" + report_id)
-        steps.append(("report", {"id": report_id}))
+        report(org, "inventory", application_id=application["id"], user=customer, conn=conn)
+        steps.append(("report", {"kind": "inventory"}))
 
         period = saas.period(saas.instant())
         usage = {

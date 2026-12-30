@@ -36,6 +36,10 @@ def sanitize(details):
 
 
 def record(conn, org, actor, event, resource="", *, previous_ref=None, new_ref=None, outcome="success", **details):
+    from .saas import audit_usage
+
+    if outcome == "success":
+        audit_usage(conn, org, event, resource)
     conn.execute(
         "INSERT INTO audit_events(org_id,actor,event,resource,correlation_id,details,previous_ref,new_ref,outcome) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
         (

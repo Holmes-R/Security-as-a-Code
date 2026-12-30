@@ -137,6 +137,10 @@ def submit(org:str,body:EvidenceInput,*,user:User,conn:Connection):
     history_id=row[0] if body.kind=='automated' else None
     payload=body.content.encode() if body.content else None
     if payload and body.kind=='document' and not body.document_name:raise HTTPException(422,'document name required')
+    from .saas import attachment, retention
+
+    retention(conn,org,body.collected_at,body.retention_until)
+    if payload:attachment(conn,org,payload)
     key=objects().put(org,payload) if payload else None
     identity=str(uuid.uuid4())
     conn.execute('INSERT INTO compliance_evidence(id,org_id,application_id,control_id,kind,title,owner,collected_at,expires_at,retention_until,object_digest,run_id,status,version) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,\'pending\',1)',(identity,org,body.application_id,body.control_id,body.kind,body.title,body.owner,body.collected_at,body.expires_at,body.retention_until,key,history_id))
@@ -228,6 +232,7 @@ def report(org:str,kind:str,application_id:str|None=None,format:str='json',*,use
     if kind=='gaps':items['assessments']=[r for r in items['assessments'] if r['outcome']!='satisfied']
     if kind=='expiry':items['evidence']=[r for r in items['evidence'] if r['expires_at']<=utcnow().isoformat()]
     report_body={'version':1,'kind':kind,'organization':org,'application':application_id,'generated_at':utcnow().isoformat(),'technical_evidence':items.get('evidence',[]),'manual_assessments':items.get('assessments',[]),'control_mappings':items.get('mappings',[]),'exceptions':items.get('exceptions',[]),'certification_status':'not_determined','framework_coverage':items.get('framework_coverage',[])}
+    record(conn,org,user,'compliance.report_generated',str(uuid.uuid4()))
     if format=='json':return report_body
     lines=[{'section':section,'id':str(item.get('id','')),'status':str(item.get('outcome',item.get('status','')))} for section,values in items.items() for item in values if isinstance(item,dict)]
     if format=='csv':
@@ -293,6 +298,10 @@ def renew(org:str,evidence:str,body:EvidenceInput,*,user:User,conn:Connection):
     if body.kind=='automated':
         row=conn.execute('SELECT 1 FROM hosted_runs h JOIN repositories r ON r.id=h.repo_id WHERE r.app_id=%s AND h.external_id=%s',(body.application_id,body.run_id)).fetchone()
         if not row:raise HTTPException(422,'saved run unavailable')
+    from .saas import attachment, retention
+
+    retention(conn,org,body.collected_at,body.retention_until)
+    if body.content:attachment(conn,org,body.content.encode())
     key=objects().put(org,body.content.encode()) if body.content else None
     identity=str(uuid.uuid4())
     conn.execute("INSERT INTO compliance_evidence(id,org_id,application_id,control_id,kind,title,owner,collected_at,expires_at,retention_until,object_digest,run_id,status,version,previous_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending',%s,%s)",(identity,org,body.application_id,body.control_id,body.kind,body.title,body.owner,body.collected_at,body.expires_at,body.retention_until,key,body.run_id,old[2]+1,evidence))

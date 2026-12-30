@@ -48,6 +48,7 @@ services:
     environment:
       APPSEC_DATABASE_URL: postgresql://appsec:local-database-only@db/appsec
       APPSEC_INTEGRATIONS_FILE: /etc/appsec/integrations.json
+      APPSEC_SAAS_ENABLED: ${APPSEC_SAAS_ENABLED:-false}
     volumes: [./deploy/integrations.local.json:/etc/appsec/integrations.json:ro, local_repositories:/repos]
     depends_on:
       api: {condition: service_healthy}

@@ -70,3 +70,6 @@ Implemented AWS/Azure/GCP/Kubernetes account registrations, versioned sanitized 
 ## Developer platform
 
 Implemented the additive API facade/error contract, scoped service reads, keyed creation commands, Python/TypeScript clients, generated OpenAPI types, reviewed declarative plugin registry, six samples, developer screen/reference and local VS Code extension. Local builds and contract tests pass; real database/HTTP/browser/editor qualification remains open. See [milestone-13.md](milestone-13.md) for exact scope, artifacts and limitations.
+
+
+30 December 2026: SaaS metering connected to product transactions; production web upstream configurable for Kubernetes/Helm. Local unit/build checks passed; DB/browser/cluster qualification remains blocked. Commercial readiness is not established; see milestone-14.md.

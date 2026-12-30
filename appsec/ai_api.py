@@ -380,6 +380,9 @@ def assist(org: str, body: Request, *, user: User, conn: Connection):
     reservation = 100000 * sum(prices)
     if usage[0] >= limit or usage[1] + reservation > budget:
         raise HTTPException(429, "AI organization usage limit reached")
+    from .saas import preflight
+
+    preflight(conn, org, "ai_requests")
     identity = str(uuid.uuid4())
     status = "failed"
     result = None

@@ -5,6 +5,9 @@ from .iam import ORG_ROLES
 
 def synchronize(conn,organization,subjects,group_roles):
     if any(role not in ORG_ROLES for role in group_roles.values()):raise ValueError('organization role required')
+    from .saas import feature
+
+    feature(conn,organization,"enterprise_identity")
     seen={}
     for subject,groups in subjects.items():
         roles={group_roles[group] for group in groups if group in group_roles}
