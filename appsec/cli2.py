@@ -6,7 +6,15 @@ from pathlib import Path
 
 from .catalog import CATALOG
 from .core import InputError, target
-from .milestone2 import load, make_run, replay, resolve
+from .milestone2 import load, make_run, resolve
+from .milestone2 import replay as legacy_replay
+
+
+def replay(run):
+    if run.get('version') == 3:
+        from .receipts import replay as replay_receipt
+        return replay_receipt(run)
+    return legacy_replay(run)
 
 
 def main(argv):

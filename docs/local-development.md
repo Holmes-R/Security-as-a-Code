@@ -23,7 +23,7 @@ npm --prefix web ci
 web/node_modules/.bin/playwright install chromium --only-shell
 ```
 
-With both ports free, run the entire demonstration.
+With demo ports 4181 and 8081 free, run the entire demonstration.
 
 ```bash
 bash scripts/local.sh demo
@@ -106,3 +106,19 @@ never set a live payment key. Run the database-backed gate with
 
 
 SaaS usage enforcement applies to API and worker processes when APPSEC_SAAS_ENABLED=true. Existing organizations must be provisioned before product use; billing/export recovery remains available. The demo requires APPSEC_TEST_DATABASE_URL and labels remediation verification as a separate required check.
+
+## Running a disposable demo beside development
+
+```bash
+bash scripts/local.sh start  # development: 4180 / 8080
+APPSEC_WEB_PORT=14180 APPSEC_IDENTITY_PORT=18080 bash scripts/local.sh demo
+```
+
+Demo defaults are 4181/8081 if no ports are supplied. Each demo gets a new Compose project and
+isolated volumes; its exit trap removes only that project's resources. Generated Keycloak realm
+and OAuth settings use the chosen ports, as do readiness checks and Playwright. Development
+configuration lives under `.appsec/local-config/`; changing ports on an existing development
+realm requires an administrator to update that realm's client redirects (import does not overwrite
+an existing realm). Use a fresh demo to avoid touching the development realm. Browser tests use
+separate browser contexts. `APPSEC_BROWSER_BASE_URL` overrides the full-stack Playwright URL.
+The operations fixture requires `.venv/bin/python`, or APPSEC_TEST_PYTHON, with project dependencies.

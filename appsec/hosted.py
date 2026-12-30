@@ -20,7 +20,7 @@ from .core import InputError, canonical, fields, target
 from .database import PoolTimeout, close_pools
 from .database import connection as connect
 from .history import ingest
-from .milestone2 import check_policy, exceptions, make_run, replay
+from .milestone2 import check_policy, exceptions
 from .telemetry import ErrorTracker, correlation_id, emit, metric, span, trace_id
 
 log = logging.getLogger('appsec.api')
@@ -202,23 +202,12 @@ def revoke(repo: str,credential_id: str,user=Depends(subject),conn=Depends(db)):
 
 
 def validate_run(body):
-    fields(body,['version','run_id','effective','target','evidence','exceptions','evaluated_at','bundle_version','decision'],'run')
-    if type(body['run_id']) is not str or not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}',body['run_id']): raise InputError('run id')
-    fields(body['effective'],['policy','sources'],'effective')
-    # Reconstruct via core to prevent arbitrary fields, snippets or unrecognized evidence from storage.
-    clean=make_run(body['run_id'],body['effective'],target(body['target']['repository'],body['target']['commit']),body['evidence'],body['exceptions'],body['evaluated_at'])
-    expected_sources = {cid:{k for k in ['mandatory','scope',*c['parameters']]} for cid,c in clean['effective']['policy']['controls'].items()}
-    sources=body['effective']['sources']
-    if set(sources)!=set(expected_sources) or any(type(sources[cid]) is not dict or set(sources[cid])!=keys or any(v not in ('baseline','repository') for v in sources[cid].values()) for cid,keys in expected_sources.items()): raise InputError('sources')
-    if canonical(clean)!=canonical(body): raise InputError('unsanitized or inconsistent run')
-    for cid,e in body['evidence'].items():
-        if e is None: continue
-        if e['status'] not in ('complete','incomplete','interrupted','error'): raise InputError('evidence status')
-        for value in e['scanner'].values():
-            if type(value) is not str or not re.fullmatch(r'[A-Za-z0-9_.-]{1,128}',value): raise InputError('scanner metadata')
-        if cid == 'django.hsts' and e['data']['settings_path'] != body['effective']['policy']['controls'][cid]['parameters']['settings_path']: raise InputError('settings path')
-    replay(body)
-    return body
+    if body.get('version') == 3:
+        from .receipts import replay as receipt_replay
+        receipt_replay(body)
+        return body
+    from .run_contract import validate_run as validate_legacy
+    return validate_legacy(body)
 
 
 @app.post('/api/v1/ci/runs')
@@ -226,16 +215,24 @@ def upload(body: dict,request: Request,conn=Depends(db)):
     auth=request.headers.get('authorization','')
     if not auth.startswith('Bearer '): raise HTTPException(401,'CI credential required')
     hashed=hashlib.sha256(auth[7:].encode()).hexdigest()
-    # Serialize uploads and revocation using the credential row lock.
-    row=conn.execute('SELECT c.repo_id,r.identity,c.id,a.org_id FROM ci_credentials c JOIN repositories r ON r.id=c.repo_id JOIN applications a ON a.id=r.app_id WHERE token_hash=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) AND \'runs:submit\'=ANY(c.scopes) FOR UPDATE OF c',(hashed,)).fetchone()
+    # Follow the same tenant -> credential lock order as revocation. The initial
+    # lookup grants no authority: recheck the credential after acquiring tenant lock.
+    credential_query = "SELECT c.repo_id,r.identity,c.id,a.org_id FROM ci_credentials c JOIN repositories r ON r.id=c.repo_id JOIN applications a ON a.id=r.app_id WHERE token_hash=%s AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) AND 'runs:submit'=ANY(c.scopes)"
+    row=conn.execute(credential_query,(hashed,)).fetchone()
     if not row: raise HTTPException(401,'invalid or revoked CI credential')
     saas.ensure(conn,row[3])
+    row=conn.execute(credential_query+' FOR UPDATE OF c',(hashed,)).fetchone()
+    if not row: raise HTTPException(401,'invalid or revoked CI credential')
     saas.api_usage(conn,row[3])
     started=time.perf_counter()
     try:
         with span('ci_evaluation',current_settings().trace_endpoint):validate_run(body)
     except (KeyError,TypeError,ValueError,RecursionError): raise HTTPException(422,'invalid run contract') from None
     if body['target']['repository']!=row[1] or any(e is not None and e['repository']!=row[1] for e in body['evidence'].values()): raise HTTPException(403,'credential repository mismatch')
+    if body['version']==3:
+        pin=body['receipt']['policy_pin']
+        trusted=conn.execute('SELECT 1 FROM trusted_policy_pins WHERE repo_id=%s AND pin=%s',(row[0],pin)).fetchone()
+        if not trusted:raise HTTPException(403,'policy pin not registered for this repository')
     # Every uploaded approval must have been approved for this registered repository.
     # Historical snapshots remain valid even after expiry; replay uses the original time.
     for approval in body['exceptions']['exceptions']:
@@ -464,3 +461,17 @@ app.include_router(saas_router)
 from .public_contract import install_openapi
 
 install_openapi(app)
+
+
+@app.put('/api/v1/repositories/{repo}/policy-pin')
+def register_policy_pin(repo: str, body: dict, user=Depends(subject), conn=Depends(db)):
+    from .receipts import verify_policy
+    repo=identifier(repo)
+    org,_=repository(conn,user,repo,'manage')
+    fields(body,['pin','bundle'],'policy-pin')
+    inner,_=verify_policy(body['bundle'],body['pin'])
+    environment=inner['context']['environments']
+    conn.execute('INSERT INTO trusted_policy_pins(repo_id,pin,environment,body,actor) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING',(repo,body['pin'],environment,Jsonb(body['bundle']),user))
+    conn.execute('INSERT INTO active_policy_pins VALUES (%s,%s,%s) ON CONFLICT(repo_id,environment) DO UPDATE SET pin=EXCLUDED.pin',(repo,environment,body['pin']))
+    audit_event(conn,org,user,'policy.pin_selected',repo,digest=body['pin'])
+    return {'pin':body['pin'],'environment':environment}

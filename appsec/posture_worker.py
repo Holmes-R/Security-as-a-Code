@@ -33,6 +33,9 @@ def process_schedule(repo, environment, fence=None):
         if not row:
             return False
         state, integration = row
+        pin=conn.execute('SELECT p.pin,p.body FROM active_policy_pins a JOIN trusted_policy_pins p ON (p.repo_id,p.pin)=(a.repo_id,a.pin) WHERE a.repo_id=%s AND a.environment=%s',(repo,environment)).fetchone()
+        if pin:state['trusted_policy']={'pin':pin[0],'bundle':pin[1]}
+        else:state.pop('trusted_policy',None)
         at = datetime.now(UTC).isoformat()
         before_events = len(state["timeline"])
         provider = configured(integration, state["repository"])

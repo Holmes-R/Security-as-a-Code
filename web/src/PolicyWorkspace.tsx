@@ -14,18 +14,35 @@ function Highlight({source}:{source:string}){
 }
 export function PolicyWorkspace({org,repo,subject,manage,approve,canAuthor}:{org:string;repo:string;subject:string;manage:boolean;approve:boolean;canAuthor:boolean}){
  const base=`/orgs/${org}/policy-workspace`;
- const [source,setSource]=useState(''),[policy,setPolicy]=useState<Policy|null>(null),[diagnostics,setDiagnostics]=useState<Diagnostic[]>([]),[versions,setVersions]=useState<Version[]>([]),[detail,setDetail]=useState<Detail|null>(null);
- const [templates,setTemplates]=useState<Template[]>([]),[catalog,setCatalog]=useState<Control[]>([]),[keys,setKeys]=useState<string[]>([]),[completion,setCompletion]=useState(''),[busy,setBusy]=useState(false),[validating,setValidating]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[output,setOutput]=useState<unknown>(null);
+ const [source,updateSource]=useState(''),[validation,setValidation]=useState<{source:string;policy:Policy|null;diagnostics:Diagnostic[]}|null>(null),[versions,setVersions]=useState<Version[]>([]),[detail,setDetail]=useState<Detail|null>(null);
+ const [templates,setTemplates]=useState<Template[]>([]),[catalog,setCatalog]=useState<Control[]>([]),[keys,setKeys]=useState<string[]>([]),[completion,setCompletion]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[output,setOutput]=useState<unknown>(null);
  const [application,setApplication]=useState('example'),[environment,setEnvironment]=useState('production'),[unit,setUnit]=useState('default'),[team,setTeam]=useState('default'),[comment,setComment]=useState(''),[at,setAt]=useState(''),[run,setRun]=useState(''),[page,setPage]=useState(0),[refresh,setRefresh]=useState(0),[sources,setSources]=useState<string[]>([]);
  const editor=useRef<HTMLTextAreaElement>(null);
  const context={applications:application,environments:environment,business_units:unit,teams:team};
  useEffect(()=>{let active=true;setBusy(true);setError('');Promise.all([api(base+`/versions?offset=${page*50}`),api(base+'/catalog'),api(base+'/schema'),api(base+'/templates'+(sources.length?'?'+sources.map(s=>'sources='+encodeURIComponent(s)).join('&'):''))]).then(([v,c,s,t])=>{if(active){setVersions(v);setCatalog(c);setKeys(schemaKeys(s));setTemplates(t)}}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setBusy(false)});return()=>{active=false}},[org,page,refresh,sources.join(',')]);
- useEffect(()=>{let active=true;if(!source){setPolicy(null);return}setValidating(true);const timer=setTimeout(()=>{api(base+'/validate','POST',{source}).then(r=>{if(active){setPolicy(r.policy);setDiagnostics(r.diagnostics)}}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setValidating(false)})},250);return()=>{active=false;clearTimeout(timer)}},[org,source]);
+ const currentSource=useRef('');
+ const revision=useRef(0);
+ const mounted=useRef(true);
+ useEffect(()=>()=>{mounted.current=false},[]);
+ function setSource(value:string){revision.current++;currentSource.current=value;updateSource(value);setValidation(null);setError('')}
+ const policy=validation?.source===source?validation.policy:null;
+ const diagnostics=validation?.source===source?validation.diagnostics:[];
+ const validating=!!source&&validation?.source!==source;
+ useEffect(()=>{
+  let active=true;
+  if(!source){setValidation(null);return}
+  const timer=setTimeout(()=>{
+   api(base+'/validate','POST',{source}).then(r=>{
+    if(active)setValidation({source,policy:r.valid?r.policy:null,diagnostics:r.diagnostics});
+   }).catch(e=>{if(active){setValidation({source,policy:null,diagnostics:[]});setError(e.message)}});
+  },250);
+  return()=>{active=false;clearTimeout(timer)};
+ },[org,source]);
  const editable=canAuthor&&(!detail||(detail.state==='draft'&&detail.author===subject));
  const clean=detail?.source===source;
  async function act(fn:()=>Promise<unknown>){setBusy(true);setError('');setNotice('');try{const result=await fn();setNotice('Operation completed.');setRefresh(x=>x+1);return result}catch(e){setError(e instanceof Error?e.message:'Operation failed.')}finally{setBusy(false)}}
  async function open(id:string){const d=await api(base+'/versions/'+id);setDetail(d);setSource(d.source);setOutput(null)}
- async function scalar(path:string[],value:string|number|boolean){const r=await act(()=>api(base+'/patch','POST',{source,path,value}));if(r)setSource((r as {source:string}).source)}
+ async function scalar(path:string[],value:string|number|boolean){const expected=revision.current;const r=await act(()=>api(base+'/patch','POST',{source,path,value}));if(r&&mounted.current&&revision.current===expected&&currentSource.current===source)setSource((r as {source:string}).source)}
  async function transition(action:string){if(!detail)return;await act(async()=>{await api(base+`/versions/${detail.id}/transition`,'POST',{action,edit_version:detail.edit_version,comment,publication_at:action==='publish'&&at?at+':00Z':null});await open(detail.id)})}
  function complete(){const input=editor.current;if(!input||!completion)return;const pos=input.selectionStart;setSource(source.slice(0,pos)+completion+': '+source.slice(input.selectionEnd));input.focus()}
  return <section><h1>Policy workspace</h1><p>Policies are reviewed independently before publication. Simulation preserves original run decisions.</p>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{busy&&<p role="status">Loading…</p>}

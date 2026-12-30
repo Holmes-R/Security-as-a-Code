@@ -39,6 +39,11 @@ def effective(policy):
 def collect(provider, state, revision, at, policy=None):
     started=time.perf_counter()
     policy=policy or state['policy']; t=target(state['repository'],revision)
+    if state.get('trusted_policy'):
+        from .receipts import verify_policy
+        trusted=state['trusted_policy']
+        inner,_=verify_policy(trusted['bundle'],trusted['pin'])
+        policy=inner['resolved']['effective']['policy']
     path=policy['controls'][CONTROL]['parameters']['settings_path']
     try:
         source=provider.read(revision,path)
@@ -48,6 +53,10 @@ def collect(provider, state, revision, at, policy=None):
         evidence=envelope('django-static.v2',t,'1',digest(b'django-static-literal-v1'),'error',{'settings_path':path,'seconds':None})
         error='evidence collection failed; provider or collector unavailable'
     run=make_run(fingerprint([state['application'],state['environment'],revision,at,policy])[:32],effective(policy),t,{CONTROL:evidence},{'version':1,'exceptions':[]},at)
+    if state.get('trusted_policy'):
+        from .receipts import create
+        trusted=state['trusted_policy']
+        run=create(run,trusted['bundle'],trusted['pin'],at)
     decision=next(r for r in run['decision']['results'] if r['control_id']==CONTROL)
     return {'duration_seconds':time.perf_counter()-started,'application':state['application'],'environment':state['environment'],'control':CONTROL,'scope':'committed-tree','repository':state['repository'],'revision':revision,'policy_version':fingerprint(policy),'collector':evidence['scanner'],'run':run,'decision':decision['decision'],'collection_error':error}
 

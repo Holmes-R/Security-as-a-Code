@@ -15303,6 +15303,110 @@
         "summary": "Retry"
       }
     },
+    "/api/v1/repositories/{repo}/policy-pin": {
+      "put": {
+        "operationId": "register_policy_pin_api_v1_repositories__repo__policy_pin_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo",
+            "required": true,
+            "schema": {
+              "title": "Repo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAPIError"
+                }
+              }
+            },
+            "description": "Structured API error; legacy detail is preserved"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAPIError"
+                }
+              }
+            },
+            "description": "Structured API error; legacy detail is preserved"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAPIError"
+                }
+              }
+            },
+            "description": "Structured API error; legacy detail is preserved"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAPIError"
+                }
+              }
+            },
+            "description": "Structured API error; legacy detail is preserved"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAPIError"
+                }
+              }
+            },
+            "description": "Structured API error; legacy detail is preserved"
+          }
+        },
+        "security": [
+          {
+            "UserOIDC": []
+          }
+        ],
+        "summary": "Register Policy Pin"
+      }
+    },
     "/api/v1/repositories/{repo}/posture": {
       "get": {
         "operationId": "list_schedules_api_v1_repositories__repo__posture_get",

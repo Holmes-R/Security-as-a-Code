@@ -57,6 +57,11 @@ class BoundaryTests(unittest.TestCase):
             finally:
                 saas.http_usage_id.reset(token)
 
+    def test_existing_membership_role_change_does_not_allocate_seat(self):
+        with patch.object(saas, "audit_usage") as meter:
+            audit.record(MagicMock(), "org", "admin", "membership.changed", "user", previous_ref="developer", new_ref="auditor")
+            meter.assert_not_called()
+
     def test_retention_exact_boundary(self):
         at = datetime(2026, 12, 30, tzinfo=UTC)
         with patch.object(saas, "enabled", return_value=True), patch.object(saas, "tenant", return_value=(None, None, None, None, 30)):
@@ -107,6 +112,27 @@ class ProductDatabaseTests(unittest.TestCase):
         with patch.dict(os.environ, {"APPSEC_SAAS_ENABLED": "false"}), self.conn.transaction():
             self.register()
 
+    def test_concurrent_application_limit(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        from appsec.history import connect
+
+        barrier = Barrier(4)
+        def register_one(index):
+            with connect(os.environ["APPSEC_TEST_DATABASE_URL"]) as conn:
+                barrier.wait(timeout=10)
+                try:
+                    with conn.transaction():
+                        hosted.register(self.org, {"name": "concurrent", "repository": "synthetic/" + uuid.uuid4().hex}, user=self.actor, conn=conn)
+                    return 201
+                except HTTPException as exc:
+                    return exc.status_code
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(register_one, range(4)))
+        self.assertEqual(sorted(results), [201, 201, 201, 429])
+        self.assertEqual(saas.usage(self.conn, self.org, "applications", saas.period(saas.instant())), 3)
+
     def test_ci_retries_count_once_and_suspension_blocks(self):
         from starlette.requests import Request
 
@@ -151,3 +177,69 @@ class ProductDatabaseTests(unittest.TestCase):
         response = client.post(f"/api/v1/orgs/{uuid.uuid4()}/applications", json={"name": "other", "repository": "other/repo"})
         self.assertEqual(response.status_code, 403)
         self.assertEqual(saas.usage(self.conn, self.org, "api_requests", saas.period(saas.instant())), 3)
+
+
+    def http_client(self):
+        from fastapi.testclient import TestClient
+
+        from appsec import administration_api
+        from appsec.history import connect
+        def connection():
+            with connect(os.environ["APPSEC_TEST_DATABASE_URL"]) as conn:
+                yield conn
+        for dependency in (hosted.db, administration_api.database):
+            hosted.app.dependency_overrides[dependency] = connection
+        for dependency in (hosted.subject, administration_api.identity):
+            hosted.app.dependency_overrides[dependency] = lambda: self.actor
+        self.addCleanup(hosted.app.dependency_overrides.clear)
+        return TestClient(hosted.app)
+
+    def test_http_last_slot_race_and_dashboard(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        client = self.http_client()
+        url = f"/api/v1/orgs/{self.org}/applications"
+        def create():
+            return client.post(url, json={"name":"synthetic", "repository":"synthetic/"+uuid.uuid4().hex})
+        self.assertEqual(create().status_code, 201)
+        self.assertEqual(create().status_code, 201)
+        barrier = Barrier(2)
+        def race(_):
+            barrier.wait(timeout=10)
+            return create().status_code
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(race, range(2))), [201,429])
+        dashboard = client.get(f"/api/v1/saas/orgs/{self.org}/usage")
+        self.assertEqual(dashboard.status_code,200)
+        self.assertEqual(dashboard.json()["current_gauges"]["applications"],3)
+        self.assertEqual(dashboard.json()["counters"]["api_requests"],3)
+        self.assertEqual(self.conn.execute("SELECT count(*) FROM applications WHERE org_id=%s",(self.org,)).fetchone()[0],3)
+
+    def test_http_upload_retry_and_dashboard_reconcile(self):
+        from appsec.core import target
+        from appsec.milestone2 import load, make_run, resolve
+        client = self.http_client()
+        identity = "synthetic/"+uuid.uuid4().hex
+        created = client.post(f"/api/v1/orgs/{self.org}/applications",json={"name":"synthetic","repository":identity})
+        self.assertEqual(created.status_code,201)
+        repo = created.json()["repository_id"]
+        credential = client.post(f"/api/v1/repositories/{repo}/credentials")
+        self.assertEqual(credential.status_code,201)
+        evidence = load("examples/m2/evidence-a.json")
+        for item in evidence.values():
+            if item is not None:item["repository"]=identity
+        run = make_run("http-retry",resolve(load("examples/m2/baseline.json"),load("examples/m2/repo-a.json")),target(identity,"a"*40),evidence,{"version":1,"exceptions":[]},"2026-12-04T00:00:00Z")
+        headers={"Authorization":"Bearer "+credential.json()["token"]}
+        for _ in range(2):
+            response=client.post("/api/v1/ci/runs",json=run,headers=headers)
+            self.assertEqual(response.status_code,200,response.text)
+        dashboard=client.get(f"/api/v1/saas/orgs/{self.org}/usage").json()
+        rows=self.conn.execute("SELECT count(*),sum(amount) FROM saas_usage WHERE org_id=%s AND metric='evaluations'",(self.org,)).fetchone()
+        self.assertEqual(rows,(1,1))
+        self.assertEqual(dashboard["counters"]["evaluations"],1)
+        self.assertEqual(dashboard["current_gauges"]["evidence_bytes"],self.conn.execute("SELECT sum(bytes) FROM saas_storage WHERE org_id=%s",(self.org,)).fetchone()[0])
+        # A conflicting retry must roll back all attempted metering.
+        changed=dict(run,evaluated_at="2026-12-05T00:00:00Z")
+        response=client.post("/api/v1/ci/runs",json=changed,headers=headers)
+        self.assertEqual(response.status_code,409)
+        self.assertEqual(client.get(f"/api/v1/saas/orgs/{self.org}/usage").json()["counters"],dashboard["counters"])

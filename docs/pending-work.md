@@ -134,3 +134,107 @@ Evidence: the application evaluator catalog contains secrets.no_findings, semgre
 ## Suggested order
 
 Start with 1–3. Run 4–6 before promoting a self-hosted release. Tasks 7–14 can be selected by the first customer's policy, compliance and provider needs. Complete 2, 11, 15 and 16 before onboarding paying customers. Keep 17 current as evidence arrives.
+
+## SaaS concurrency and qualification follow-up
+
+Task 2: existing product metering was already implemented at the start of this review.
+Aligned CI upload locks with credential revocation (tenant before credential), rechecking
+credential validity under lock before accepting evidence. Added a disposable PostgreSQL test
+with four competing application registrations against the Community limit of three.
+No schema, evaluator, offline CLI or API response contracts changed.
+
+Tasks 2/5: check-saas.sh now includes product-operation tests, honors an explicitly supplied
+APPSEC_TEST_DATABASE_URL, and exits 2 instead of reporting success when Docker/DB is unavailable.
+Both database runners probe a successful SELECT 1 through the host TCP connection used by tests.
+Readiness failures omit credentials and raw connection errors.
+
+Commands observed in this follow-up:
+- `.venv/bin/ruff check appsec tests scripts`: passed.
+- `.venv/bin/python -m unittest tests.test_saas_operations -v`: 6 passed, 4 DB skips.
+- `bash scripts/check-saas.sh`: exit 2, explicit incomplete qualification because no disposable
+  DB URL or accessible Docker was available; compileall and lint passed before the check.
+- Regression discovery excluding the two previously hanging TestClient contract checks:
+  155 tests, 127 passed, 28 prerequisite skips. This is not a full regression qualification.
+- `bash -n scripts/check-saas.sh scripts/test-postgres.sh` and `git diff --check`: passed.
+
+Required external prerequisites: accessible disposable PostgreSQL (or Docker), then rerun
+`bash scripts/check-saas.sh` and `bash scripts/test-postgres.sh` with `.venv/bin` on PATH.
+The new concurrency case has not executed here. Downgrade/recovery, storage backfill, durable AI
+reservations and full browser/provider qualification remain open. No live providers were called.
+
+## Policy editor and isolated demo follow-up
+
+Task 1, 30 December 2026: attempted the original failing test in isolation. Playwright could not
+start Vite in this sandbox (listener EPERM), so the recorded valid-policy assertion failure itself
+was not reproduced. Do not count this as acceptance completed.
+
+Trace: textarea onChange updates source; a 250 ms effect posts {source} to /validate; the API
+uses policy_management.parse and returns valid/policy/diagnostics; the component renders the
+returned metadata/control scalars. The old fixture sent an incomplete min_seconds-only document
+and returned valid for every input. The real parser rejects it at policy, line 2, column 1.
+The fixture now invokes the real parser and patch_source using the project Python environment.
+The developer-visible “Policy is valid.” assertion remains. Source-bound validation prevents old
+policy data surviving validation errors; empty input resets diagnostics/pending state. Revision
+checks prevent a delayed scalar patch from overwriting newer text. Organization keys already
+remounted the workspace and remain unchanged.
+
+Added browser coverage for delayed initial identity, initial empty state, invalid YAML, clearing,
+organization switching, out-of-order validation, delayed patch versus newer YAML, and preservation
+of a comment during a visual edit. Production API/evaluator contracts were unchanged.
+
+Demo ports are APPSEC_WEB_PORT and APPSEC_IDENTITY_PORT (start defaults 4180/8080; demo defaults
+4181/8081). local-config.py generates separate realm and OAuth files. Compose propagates ports to
+Keycloak hostname, API issuer/public origin, gateway mappings and configuration; readiness and
+Playwright use the selected URL. Demo always selects a fresh project and the checked-in Compose
+file; cleanup targets only that project. Cookie names are port-specific. Existing development
+realm files/volumes are never rewritten by demo configuration generation.
+
+Commands/results:
+- Original isolated Playwright test and complete operations suite: blocked at webServer startup.
+- `npm --prefix web run build`: TypeScript/Vite passed (39 modules).
+- Explicit TypeScript check of operations.spec.ts and policy-contract.ts: passed.
+- Playwright `--list`: eight operations tests discovered; discovery is not browser execution.
+- `python -m unittest tests.test_local_config tests.test_policy_management -v` using .venv:
+  19 tests: 16 passed, 3 skipped for disposable PostgreSQL.
+- `.venv/bin/ruff check appsec tests scripts`, `bash -n scripts/local.sh`,
+  `docker compose config --quiet`, and `git diff --check`: passed.
+- Real Python parser rejected the old fixture and accepted the new policy; patch_source changed
+  3600 to 7200 while preserving the entire remaining source, including the comment.
+- `bash scripts/local.sh demo`: blocked by Docker socket permission denied.
+
+Acceptance still requires a Docker-enabled host with browser listener permission:
+`bash scripts/local.sh start`, then
+`APPSEC_WEB_PORT=14180 APPSEC_IDENTITY_PORT=18080 bash scripts/local.sh demo`.
+Run the eight-test operations suite, verify the original development project's container IDs and
+volume mounts before/after, and confirm its readiness URL remains healthy. No existing stack was
+stopped here. No live identity/provider settings were changed.
+
+Task 2 entitlement trace: see docs/entitlement-boundaries.md for all 13 advertised entitlements,
+operation paths, transaction boundaries, event keys and exclusions. Existing seat role changes
+now bypass new-seat gauge allocation after downgrade. Added HTTP duplicate-ingestion, final-slot
+race and customer usage reconciliation tests with per-request PostgreSQL connections. Observed:
+`.venv/bin/python -m unittest tests.test_saas_operations -v`: 7 passed, 6 skipped;
+`.venv/bin/ruff check appsec tests scripts`: passed after import ordering fix;
+`bash scripts/check-saas.sh`: prerequisite failure (exit 2), Docker socket denied.
+Acceptance remains open until these HTTP/database tests execute. Durable request identities for
+AI/ad-hoc reports/cloud evaluation, historical storage reconciliation and provider-side cost
+recovery remain outstanding; current event deduplication must not be described as complete
+end-to-end retry accounting. No live providers used.
+
+
+Task 3 follow-up: implemented opt-in v3 decision receipts, repository-authorized immutable pin
+registrations (migration 014), local receipt replay, authoritative CI receipt upload, scheduled
+active-pin collection and run-detail receipt display. Existing v1/v2 evaluator bytes are unchanged.
+The Actions gate now collects through the trusted base-checkout pin and retains the receipt.
+See docs/decision-receipts.md for trust boundaries, exact commands and remaining prerequisites.
+
+Observed commands: `.venv/bin/python -m unittest tests.test_receipts tests.test_policy_management -v`
+(17 passed, 4 DB skips); `PYTHONPATH=. .venv/bin/python scripts/demo-receipt.py` (legacy allow,
+receipt block); `scripts/integration-ci.sh` with the generated fixture and `appsec policy
+replay-receipt` both exited 1 with “evidence stale: trusted maximum age exceeded”. Ruff, compileall,
+frontend TypeScript/Vite and diff checks passed. Regression excluding the two previously hanging
+TestClient checks: 164 tests, 133 passed, 31 prerequisite skips. Hosted duplicate/conflict/commit
+checks, migration 014, browser receipt display and live scheduled ingestion require disposable
+PostgreSQL/browser/Docker access; those checks are not established here. GitHub required-workflow
+administration and a real Gitleaks PR run remain external prerequisites. Pin retirement and
+collector timestamp provenance beyond the trusted source-run instant remain limitations.

@@ -38,7 +38,9 @@ def sanitize(details):
 def record(conn, org, actor, event, resource="", *, previous_ref=None, new_ref=None, outcome="success", **details):
     from .saas import audit_usage
 
-    if outcome == "success":
+    # Changing an existing role does not allocate a user seat after downgrade.
+    existing_seat = event in {"membership.changed", "membership.synchronized"} and previous_ref is not None
+    if outcome == "success" and not existing_seat:
         audit_usage(conn, org, event, resource)
     conn.execute(
         "INSERT INTO audit_events(org_id,actor,event,resource,correlation_id,details,previous_ref,new_ref,outcome) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",

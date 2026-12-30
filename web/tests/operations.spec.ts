@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {contract,policyRoutes,policySource} from './policy-contract';
 
 test('administration, audit filtering, loading and errors with synthetic API contracts',async({page})=>{
  await page.route('**/api/v1/**',async route=>{
@@ -33,21 +34,12 @@ test('auditor has audit access and no administration mutations',async({page})=>{
 });
 
 test('policy YAML and visual scalar editor stay synchronized',async({page})=>{
- const policy={version:3,id:'example-policy',revision:1,level:'organization',metadata:{owner:'team',description:'Synthetic policy',tags:[]},controls:{'django.hsts':{mandatory:true,scope:'committed-tree',parameters:{min_seconds:3600,settings_path:'settings.py'},evidence:{}}}};
- await page.route('**/api/v1/**',async route=>{
-  const path=new URL(route.request().url()).pathname;
-  let value:unknown=[];
-  if(path.endsWith('/me'))value={subject:'author',organizations:[{id:'org',name:'Synthetic',role:'developer'}]};
-  else if(path.endsWith('/schema'))value={properties:{metadata:{properties:{owner:{}}},controls:{}}};
-  else if(path.endsWith('/validate')){const body=route.request().postDataJSON();value={valid:true,policy:{...policy,controls:{'django.hsts':{...policy.controls['django.hsts'],parameters:{min_seconds:body.source.includes('7200')?7200:3600,settings_path:'settings.py'}}}},diagnostics:[]}}
-  else if(path.endsWith('/patch')){const body=route.request().postDataJSON();value={source:body.source.replace('3600','7200'),policy}}
-  await route.fulfill({json:value});
- });
+ await policyRoutes(page,true);
  await page.goto('/');await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
- await page.getByLabel('Policy YAML',{exact:true}).fill('# Preserve this comment\nmin_seconds: 3600\n');
+ await page.getByLabel('Policy YAML',{exact:true}).fill(policySource);
  await expect(page.getByText('Policy is valid.',{exact:true})).toBeVisible();
  await page.getByLabel('min_seconds',{exact:true}).fill('7200');await page.getByLabel('min_seconds',{exact:true}).press('Tab');
- await expect(page.getByLabel('Policy YAML',{exact:true})).toHaveValue('# Preserve this comment\nmin_seconds: 7200\n');
+ await expect(page.getByLabel('Policy YAML',{exact:true})).toHaveValue(policySource.replace('3600','7200'));
  await expect(page.getByRole('button',{name:'Save draft',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Approve exact version'})).toHaveCount(0);
 });
@@ -111,4 +103,80 @@ test('developer registry keeps pending plugins disabled and auditor read-only',a
  await expect(page.getByRole('heading',{name:'Selected plugin'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Register disabled plugin'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Record exact-version review'})).toHaveCount(0);
+});
+
+test('policy initial load, invalid YAML, clearing and organization switch',async({page})=>{
+ await policyRoutes(page,true);
+ await page.goto('/');
+ await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ const editor=page.getByLabel('Policy YAML',{exact:true});
+ await expect(editor).toHaveValue('');
+ await expect(page.getByText('Policy is valid.',{exact:true})).toHaveCount(0);
+ await editor.fill(policySource);
+ await expect(page.getByText('Policy is valid.',{exact:true})).toBeVisible();
+ await editor.fill('metadata: [');
+ await expect(page.getByRole('alert')).toContainText('Line');
+ await expect(page.getByLabel('min_seconds',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Save draft',exact:true})).toBeDisabled();
+ await editor.fill('');
+ await expect(page.getByText('Validating…',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('alert')).toHaveCount(0);
+ await editor.fill(policySource);
+ await expect(page.getByText('Policy is valid.',{exact:true})).toBeVisible();
+ await page.getByLabel('Organization',{exact:true}).selectOption('second');
+ await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ await expect(editor).toHaveValue('');
+ await expect(page.getByLabel('min_seconds',{exact:true})).toHaveCount(0);
+});
+
+test('rapid YAML edits ignore stale validation and visual patch responses',async({page})=>{
+ await policyRoutes(page);
+ let release!:()=>void;
+ const held=new Promise<void>(r=>{release=r});
+ await page.route('**/policy-workspace/validate',async route=>{
+  const body=route.request().postDataJSON();
+  if(body.source.includes('3600'))await held;
+  await route.fulfill({json:contract('validate',body)});
+ });
+ await page.goto('/');await page.getByRole('button',{name:'Policy workspace',exact:true}).click();
+ const editor=page.getByLabel('Policy YAML',{exact:true});
+ const first=page.waitForRequest('**/policy-workspace/validate');
+ await editor.fill(policySource);await first;
+ await editor.fill(policySource.replace('3600','7200'));
+ await expect(page.getByLabel('min_seconds',{exact:true})).toHaveValue('7200');
+ release();
+ await expect(page.getByText('Policy is valid.',{exact:true})).toBeVisible();
+ let finish!:()=>void;
+ const patchHeld=new Promise<void>(r=>{finish=r});
+ await page.route('**/policy-workspace/patch',async route=>{
+  const body=route.request().postDataJSON();await patchHeld;
+  await route.fulfill({json:contract('patch',body)});
+ });
+ const pending=page.waitForRequest('**/policy-workspace/patch');
+ await page.getByLabel('min_seconds',{exact:true}).fill('9000');
+ await page.getByLabel('min_seconds',{exact:true}).press('Tab');await pending;
+ await editor.fill(policySource.replace('3600','10000'));
+ const response=page.waitForResponse('**/policy-workspace/patch');finish();await response;
+ await expect(page.getByLabel('min_seconds',{exact:true})).toHaveValue('10000');
+ await expect(editor).toHaveValue(policySource.replace('3600','10000'));
+ await expect(page.getByText('Policy is valid.',{exact:true})).toBeVisible();
+});
+
+test('run detail shows the pinned stale-evidence block',async({page})=>{
+ const {readFileSync}=await import('node:fs');
+ const receipt=JSON.parse(readFileSync('../examples/receipts/receipt.json','utf8'));
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  const value=path.endsWith('/me')?{subject:'developer',organizations:[{id:'org',name:'Synthetic',role:'developer'}]}:
+   path.endsWith('/applications')?[{id:'app',repository_id:'repo',name:'Receipt app',repository:'synthetic/receipt',run_count:1}]:
+   path.endsWith('/runs')?[{run_id:receipt.run_id,commit:receipt.target.commit,gate:'block',evaluated_at:receipt.evaluated_at}]:
+   path.endsWith('/runs/'+receipt.run_id)?receipt:{};
+  await route.fulfill({json:value});
+ });
+ await page.goto('/');
+ await page.getByRole('button',{name:'View runs for Receipt app'}).click();
+ await page.getByRole('button',{name:receipt.run_id,exact:true}).click();
+ await expect(page.getByText('Gate: BLOCK',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Trusted decision receipt')).toContainText(receipt.receipt.policy_pin);
+ await expect(page.getByText('evidence stale: trusted maximum age exceeded',{exact:true})).toBeVisible();
 });

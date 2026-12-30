@@ -38,10 +38,9 @@ jobs:
         env:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
           REPOSITORY_ID: ${{ github.repository }}
+          APPSEC_RECEIPT_OUT: ${{ runner.temp }}/appsec-run
         run: |
-          appsec audit --repo ../candidate --commit "$CANDIDATE_SHA" \
-            --repository-id "$REPOSITORY_ID" --policy appsec.yaml \
-            --out "$RUNNER_TEMP/appsec-run"
+          python scripts/ci-receipt.py
       - name: Retain sanitized evidence and explained decision
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

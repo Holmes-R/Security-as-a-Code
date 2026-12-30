@@ -14,6 +14,8 @@ import yaml
 
 from . import policy_management as pm
 from .core import InputError, UniqueLoader, canonical
+from .receipts import create, verify_policy
+from .receipts import replay as replay_receipt
 
 
 def read(path):
@@ -29,7 +31,9 @@ def cached(cache, pin):
 def pull(source, pin, cache, offline=False):
     path = cached(cache,pin)
     if path.exists():
-        return pm.verify_bundle(json.loads(path.read_bytes()),pin)
+        body=json.loads(path.read_bytes())
+        verify_policy(body,pin)
+        return body
     if offline:
         raise InputError('bundle.cache: pinned version unavailable offline')
     if source.startswith('https://'):
@@ -54,7 +58,7 @@ def pull(source, pin, cache, offline=False):
     body=json.loads(data)
     if isinstance(body,dict) and 'bundle' in body:
         body=body['bundle']
-    pm.verify_bundle(body,pin)
+    verify_policy(body,pin)
     cache.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=cache,delete=False) as tmp:
         tmp.write(canonical(body)+b'\n')
@@ -78,7 +82,8 @@ def main(argv):
     for name in ('resolve','simulate','evaluate'):
         p=commands.add_parser(name);p.add_argument('--policy',action='append',default=[]);p.add_argument('--application',required=True);p.add_argument('--environment',required=True);p.add_argument('--business-unit',default='default');p.add_argument('--team',default='default')
         p.add_argument('--bundle');p.add_argument('--pin')
-        if name in ('simulate','evaluate'):p.add_argument('--run',required=True);p.add_argument('--at',required=True);p.add_argument('--approvals')
+        if name in ('simulate','evaluate'):p.add_argument('--run',required=True);p.add_argument('--at',required=True);p.add_argument('--approvals');p.add_argument('--receipt',action='store_true')
+    p=commands.add_parser('replay-receipt');p.add_argument('--run',required=True);p.add_argument('--pin',required=True);p.add_argument('--commit',required=True)
     p=commands.add_parser('diff');p.add_argument('before');p.add_argument('after')
     args=parser.parse_args(argv)
     try:
@@ -89,11 +94,14 @@ def main(argv):
                 if pm.digest(canonical(body)) != path.stem:
                     raise InputError('bundle.cache: integrity mismatch')
                 compatible=True
-                try:pm.verify_bundle(body,path.stem)
+                try:verify_policy(body,path.stem)
                 except pm.PolicyError:compatible=False
-                result.append({'sha256':path.stem,'policies':body['resolved']['policies'],'compatible':compatible})
+                result.append({'sha256':path.stem,'policies':body.get('policy_bundle',body)['resolved']['policies'],'compatible':compatible})
         elif args.command in ('pull','show'):
             result=pull(getattr(args,'source',''),args.pin,Path(args.cache),getattr(args,'offline',True))
+        elif args.command=='replay-receipt':
+            result=replay_receipt(read(args.run),args.pin,args.commit)
+            print(json.dumps(result,indent=2));return int(result['gate']=='block')
         elif args.command=='validate':
             result=pm.migrate(read(args.policy)) if args.migrate else pm.parse(Path(args.policy).read_text())
         elif args.command=='diff':
@@ -103,7 +111,7 @@ def main(argv):
             context={'applications':args.application,'environments':args.environment,'business_units':args.business_unit,'teams':args.team}
             if args.bundle:
                 if not args.pin:raise InputError('bundle.pin: required')
-                body=pm.verify_bundle(read(args.bundle),args.pin)
+                body,_=verify_policy(read(args.bundle),args.pin)
                 if body['context']!=context:raise InputError('bundle.context: mismatch')
                 resolved=body['resolved']
             else:
@@ -113,6 +121,7 @@ def main(argv):
                 if not args.bundle or not args.pin:
                     raise InputError('bundle: pinned published bundle required for evaluation')
                 result={'version':1,'bundle_digest':args.pin,'evaluated_at':args.at,'source_run':result['run_id'],'decision':result['proposed']}
+                if args.receipt:result=create(read(args.run),read(args.bundle),args.pin,args.at,read(args.approvals) if args.approvals else None)
                 print(json.dumps(result,indent=2))
                 return 0 if result['decision']['gate']=='allow' else 1
         print(json.dumps(result,indent=2))

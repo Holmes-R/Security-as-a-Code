@@ -18,7 +18,11 @@ def migrate(conn):
 
 
 def ingest(conn, run):
-    replay(run)
+    if run.get("version") == 3:
+        from .receipts import replay as replay_receipt
+        replay_receipt(run)
+    else:
+        replay(run)
     from psycopg.types.json import Jsonb
     with conn.transaction():
         conn.execute('SELECT pg_advisory_xact_lock(7823453)')

@@ -62,3 +62,5 @@ Migration 013 adds `saas_plans`, `saas_tenants`, `saas_workspaces`, `saas_usage`
 
 
 SaaS product operations now enforce tenant lifecycle and transactional usage via authorization and successful audit events. See milestone-14.md follow-up for metric boundaries and exclusions.
+
+Version 3 receipts add pinned policy envelopes and replayable authoritative decisions; see [decision-receipts.md](decision-receipts.md). Repository-scoped pin registration is separate from CI submission. Historical evaluator implementations remain unchanged.

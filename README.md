@@ -4,7 +4,7 @@ Evaluate a commit locally, publish sanitized decisions, review exceptions and ve
 
 Run `bash scripts/local.sh` with Docker Compose and curl to start the development stack. Open http://localhost:4180 and sign in as `admin` with the local-only password `local-admin`.
 
-Run `bash scripts/local.sh demo` for a separate disposable browser demonstration with both ports free. Install the [demo dependencies](docs/local-development.md) first.
+Run `bash scripts/local.sh demo` for a separate disposable browser demonstration on ports 4181/8081. Override with APPSEC_WEB_PORT and APPSEC_IDENTITY_PORT. Install the [demo dependencies](docs/local-development.md) first.
 
 - [Architecture and data flow](docs/architecture.md)
 - [Module status and evidence](docs/implementation-status.md)
